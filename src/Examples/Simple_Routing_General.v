@@ -13,14 +13,14 @@ Open Scope list_scope.
 Open Scope example_scope.
 
 Module Simple_Routing_General.
-  (*Graph is a list of Paths, Paths is a list of Actors so Graph is a list of lists; To DO: Write this better?*)
+  (*Graph is a list of Paths, Paths is a list of Actors so Graph is a list of lists*)
   Definition Path : Type := list Actor.t.
 
   Definition Graph : Type := list Path.
 
   Definition BitString : Type := list bool.
 
-  (*Takes in a nat m and returns a 2^m sized list containing all the binary patterns - AI wrote this encode_binary function*)
+  (*Takes in a nat m and returns a 2^m sized list containing all the binary patterns*)
   Fixpoint encode_binary (m : nat) : list BitString :=
     match m with
     | O => [[]]
@@ -35,128 +35,59 @@ Module Simple_Routing_General.
   | Some id => ret (Some (List.map Expr.Bit id))
   | None => ret None
   end.
-  (*This should give me an Expr.t*)
+  (*Returns an Expr.t*)
 
-  (* Perform one entanglement-swapping operation *)
+  (*Function to generate one round of entanglement swapping.
+  Takes in an already generated EPR pair between Src and Current.*)
 
-  Definition e_swap
-      (Left Repeater Receiver : Actor.t)
-      : Qoreo Choreography.t :=
+ Definition e_swap
+    (Src Current Next : Actor.t)
+    (src_q current_q : Var.t)
+    : Qoreo Choreography.t :=
 
-    (* Generate two EPR pairs *)
-    LET (a @ Left, r0 @ Repeater) ←
-      get_entangled_pair Left Repeater ;;
+  LET (r @ Current, out @ Next) ←
+    get_entangled_pair Current Next ;;
 
-    LET (r1 @ Repeater, target @ Receiver) ←
-      get_entangled_pair Repeater Receiver ;;
+  LET@ (q, r) @ Current ←
+    Current [- Unitary CNOT (Pair current_q r) -] ;;
 
-    (* Bell measurement at the repeater *)
+  LET q @ Current ←
+    Current [- Unitary H q -] ;;
 
-    LET@ (r0, r1) @ Repeater ←
-      Repeater [- Unitary CNOT (Pair r0 r1) -] ;;
+  LET! mz @ Current ←
+    Current [- Meas q -] ;;
 
-    LET r0 @ Repeater ←
-      Repeater [- Unitary H r0 -] ;;
+  LET! mx @ Current ←
+    Current [- Meas r -] ;;
 
-    LET! mz @ Repeater ←
-      Repeater [- Meas r0 -] ;;
+  (* Send classical measurement outcomes *)
 
-    LET! mx @ Repeater ←
-      Repeater [- Meas r1 -] ;;
+  LET! mx_next @ Next ←
+    send Current (Bang mx) Next ;;
 
-    (* Send classical measurement outcomes *)
+  (* TO DO: Remove the buffer *)
+  LET! buffer @ Next ←
+    Next [- Bang (Bit true) -] ;;
 
-    LET! mx_r @ Receiver ←
-      send Repeater (Bang mx) Receiver ;;
+  LET! ack @ Current ←
+    send Next (Bang buffer) Current ;;
 
-    (* TO DO: Remove the buffer *)
-    LET! buffer @ Receiver ←
-      Receiver [- Bang (Bit true) -] ;;
+  LET! mz_next @ Next ←
+    send Current (Bang mz) Next ;;
+  (*Apply corrections at Next *)
 
-    LET! ack @ Repeater ←
-      send Receiver (Bang buffer) Repeater ;;
+  LET out @ Next ←
+    Next [-Expr.If mx_next (Unitary X out) out-] ;;
 
-    LET! mz_r @ Receiver ←
-      send Repeater (Bang mz) Receiver ;;
+  LET out @ Next ←
+    Next [-Expr.If mz_next (Unitary Z out) out-] ;;
+  (* Return corrected qubit (If we had phi+ ad before, now this should give me phi+ ae or something) *)
+  do left_q ← Src [- src_q -] ;;
+  do right_q ← Next [- out -] ;;
 
-    (* Apply Pauli corrections *)
+  ret (Choreography.Pair left_q right_q).
 
-    LET target @ Receiver ←
-      Receiver [-
-        Expr.If mx_r (Unitary X target) target -] ;;
-
-    LET target @ Receiver ←
-      Receiver [-
-        Expr.If mz_r (Unitary Z target) target-] ;;
-
-    (* Return the EPR pair *)
-    do left_q ← Left [- a -] ;;
-    do right_q ← Receiver [- target -] ;;
-
-    ret (Choreography.Pair left_q right_q).
-
-  Definition e_swap_extend
-      (Src Current Next : Actor.t)
-      (src_q current_q : Var.t)
-      : Qoreo Choreography.t :=
-
-    (*Generate a new EPR pair
-       between Current and Next.
-       Current already owns current_q,
-       which is entangled with Src.
-    *)
-
-    LET (r @ Current, out @ Next) ←
-      get_entangled_pair Current Next ;;
-
-    (* Bell measurement at Current *)
-
-    LET@ (q, r) @ Current ←
-      Current [-
-        Unitary CNOT (Pair current_q r)-] ;;
-
-    LET q @ Current ←
-      Current [- Unitary H q -] ;;
-
-    LET! mz @ Current ←
-      Current [- Meas q -] ;;
-
-    LET! mx @ Current ←
-      Current [- Meas r -] ;;
-
-    (* Send classical measurement bits to Next *)
-
-    LET! mx_next @ Next ←
-      send Current (Bang mx) Next ;;
-
-    (* Remove when I add pairs *)
-    LET! buffer @ Next ←
-      Next [- Bang (Bit true) -] ;;
-
-    LET! ack @ Current ←
-      send Next (Bang buffer) Current ;;
-
-    LET! mz_next @ Next ←
-      send Current (Bang mz) Next ;;
-
-    (*Apply corrections at Next *)
-
-    LET out @ Next ←
-      Next [-
-        Expr.If mx_next (Unitary X out) out
-      -] ;;
-
-    LET out @ Next ←
-      Next [-
-        Expr.If mz_next (Unitary Z out) out
-      -] ;;
-
-    (* Return corrected qubit (If we had phi+ ad before, now this should give me phi+ ae or something) *)
-    do left_q ← Src [- src_q -] ;;
-    do right_q ← Next [- out -] ;;
-
-    ret (Choreography.Pair left_q right_q).
-  (*Recursively call e_swap_extend*)
+  
   Fixpoint extend_swaps
       (Src Current : Actor.t)
       (src_q current_q : Var.t)
@@ -169,7 +100,7 @@ Module Simple_Routing_General.
         ret (Choreography.Pair left_q right_q)
     | Next :: rest =>
         LET (src_q' @ Src, next_q @ Next) ←
-          e_swap_extend Src Current Next src_q current_q ;;
+          e_swap Src Current Next src_q current_q ;;
         extend_swaps Src Next src_q' next_q rest
     end.
 
@@ -213,9 +144,11 @@ Module Simple_Routing_General.
         cif Router (eq_route bits id)
           (match p with
            | Left :: Repeater :: Receiver :: remaining =>
-               LET (a @ Left, target @ Receiver) ←
-                 e_swap Left Repeater Receiver ;;
-               extend_swaps Left Receiver a target remaining
+                LET (a @ Left, r0 @ Repeater) ←
+                get_entangled_pair Left Repeater ;;
+                LET (a @ Left, target @ Receiver) ←
+                e_swap Left Repeater Receiver a r0 ;;
+                extend_swaps Left Receiver a target remaining
            | [Left; Right] => get_entangled_pair Left Right
            | _ => get_entangled_pair Src Tgt
            end)
@@ -239,7 +172,7 @@ Module Simple_Routing_General.
     else get_entangled_pair Src Tgt.
 
   Definition example_paths : Graph :=
-    [["alice"; "bob";     "david"; "bob"]; (*tt;tf;ft;ff*)
+    [["alice"; "bob";     "david"; "bob"]; 
      ["david"; "bob";     "frank"; "eve"];
      ["alice"; "charlie"; "david"; "bob"];
      ["david"; "charlie"; "frank"; "eve"]].
