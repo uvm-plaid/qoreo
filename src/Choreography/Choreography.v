@@ -160,12 +160,58 @@ Module Pattern.
       symmetry; auto.
   Qed.
 
-  Fixpoint remove_domain (p : t) {X} (σ : ChorEnv.t X) : ChorEnv.t X :=
+  Fixpoint remove_domain  {X} (p : t) (σ : ChorEnv.t X) : ChorEnv.t X :=
     match p with
     | Loc A p0 => Actor.Map.add A (Var.Map.setminus (Expr.Pattern.vars p0) (ChorEnv.find A σ)) σ
     | Unit => σ
     | Pair p1 p2 => remove_domain p1 (remove_domain p2 σ)
     end.
+
+
+  #[global] Instance remove_domain_Proper : forall X, Proper (eq ==> ChorEnv.Equal ==> ChorEnv.Equal) (@remove_domain X).
+  Admitted.
+
+  #[global] Instance ChorEnv_concat_Proper : forall X,
+    Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> ChorEnv.Equal)
+      (@ChorEnv.concat X).
+  Admitted.
+  
+  (* The following judgment, Adds Γ Δ p τ Γ' Δ',
+    adds the variables in p of type τ to Γ;Δ will result in Γ';Δ'
+  *)
+  Inductive Extends Γ Δ p τ Γ' Δ' : Prop :=
+  | Extend :  forall Γ0 Δ0,
+    WellTyped Γ0 Δ0 p τ ->
+    (* It's okay for the variables in Γ0 or Δ0 to occur in Γ; they will just be shadowed. It's not okay for any of the variables to occur in Δ. *)
+    (* Add Δ0 to Δ *)
+    ChorEnv.Partition Δ' Δ Δ0 ->
+    (* Add Γ0 to Γ⧵Δ0 *)
+    ChorEnv.Equal Γ'
+      (ChorEnv.concat Γ0 (remove_domain p Γ)) ->
+
+    Extends Γ Δ p τ Γ' Δ'.
+
+  Lemma Extends_proper : forall G1 G2 D1 D2 G1' G2' D1' D2' p T,
+    ChorEnv.Equal G1 G2 ->
+    ChorEnv.Equal D1 D2 ->
+    ChorEnv.Equal G1' G2' ->
+    ChorEnv.Equal D1' D2' ->
+    Extends G1 D1 p T G1' D1' ->
+    Extends G2 D2 p T G2' D2'.
+  Proof.
+    intros.
+    inversion H3; subst; clear H3.
+    econstructor; eauto.
+    rewrite <- H0, <- H2; auto.
+    rewrite <- H1, <- H; auto.
+  Qed.
+
+  #[global] Instance ExtendsProper : Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> eq ==> eq ==> ChorEnv.Equal ==> ChorEnv.Equal ==> iff) Extends.
+  Proof.
+    intros ? ? HG ? ? HD ? p ? ? T ? ? ? HG' ? ? HD'; subst.
+    split; eapply Extends_proper; eauto;
+      symmetry; auto.
+  Qed.
 
 End Pattern.
 
@@ -426,16 +472,14 @@ Import ChorEnv.Notation.
 Inductive WellTyped :
   ChorEnv.t Expr.Typ.t -> ChorEnv.t Expr.Typ.t -> ChorEnv.t nat -> Choreography.t -> Typ.t -> Prop :=
 
-| WTLetIn : forall tau D1 D2 T1 T2 G' G1' D1' D' T G D p C1 C2 tau',
+| WTLetIn : forall D1 D2 T1 T2 G' D2' tau G D T p C1 C2 tau',
   WellTyped G D1 T1 C1 tau ->
-  Pattern.WellTyped G1' D1' p tau ->
-  WellTyped G' D' T2 C2 tau' ->
 
-  (* TODO: change this so that you can shadow variables in G? *)
+  Pattern.Extends G D2 p tau G' D2' ->
+  WellTyped G' D2' T2 C2 tau' ->
+
   ChorEnv.Partition D D1 D2 ->
-  ChorEnv.Partition D' D1' D2 ->
   ChorEnv.Partition T T1 T2 ->
-  ChorEnv.Partition G' G G1' ->
   
   WellTyped G D T (LetIn p C1 C2) tau'
 
@@ -509,12 +553,10 @@ Proof.
       auto).
   * econstructor.
     { eapply IHHWT1; eauto; reflexivity. }
-    { eauto. }
+    { rewrite <- HG. eauto. }
     { eapply IHHWT2; eauto; reflexivity. }
     { rewrite <- HD. eauto. }
-    { eauto. }
     { rewrite <- HT; auto. }
-    { rewrite <- HG; eauto. }
 
   * econstructor;
       try rewrite <- HD;

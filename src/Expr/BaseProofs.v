@@ -216,7 +216,6 @@ Proof.
       Var.Map.Tactics.reflect_partition.
       apply (Hdisj1 z).
       split; auto.
-      apply Var.Map.Proofs.domain_In; auto.
     }
 
     apply (IHHWT2 z); autorewrite with var_db; auto.

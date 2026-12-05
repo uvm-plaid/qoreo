@@ -39,12 +39,6 @@ Import Actor.Map.Tactics.
 Module Pattern := Expr.Pattern.
 
 Module Typ.
-  (*
-  Inductive t :=
-  | Loc : Expr.Typ.t -> t
-  | Unit : t
-  | Pair : t -> t -> t.
-  *)
 
 
   Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
@@ -170,14 +164,13 @@ Module Process.
     (* Types *)
 
     Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> Var.Map.t nat -> t -> Expr.Typ.t -> Prop :=
-    | WTLetIn : forall Γ Δ Θ Γ0 Δ0 Δ1 Δ2 Θ1 Γ' Δ' Θ2 p P1 P2 τ0 τ',
-      Pattern.WellTyped Γ0 Δ0 p τ0 ->
-      WellTyped Γ Δ1 Θ1 P1 τ0 ->
-      WellTyped Γ' Δ' Θ2 P2 τ' ->
+    | WTLetIn : forall Δ1 Δ2 Δ2' Γ' Θ1 Θ2 τ Γ Δ Θ p P1 P2 τ',
+      WellTyped Γ Δ1 Θ1 P1 τ ->
 
-      Var.Map.Partition Γ' Γ Γ0 ->
+      Pattern.Extends Γ Δ2 p τ Γ' Δ2' ->
+      WellTyped Γ' Δ2' Θ2 P2 τ' ->
+      
       Var.Map.Partition Δ Δ1 Δ2 ->
-      Var.Map.Partition Δ' Δ2 Δ0 ->
       Var.Map.Partition Θ Θ1 Θ2 ->
 
       WellTyped Γ Δ Θ (LetIn p P1 P2) τ'
@@ -252,6 +245,9 @@ Module Process.
           try rewrite <- Heq3;
           try reflexivity;
           auto; fail).
+        * rewrite Heq1, Heq2, Heq3 in *.
+          econstructor; eauto.
+          apply IHHWT1; auto; try reflexivity.
         * rewrite Heq1, Heq2, Heq3 in *.
           econstructor; eauto.
         * rewrite Heq1, Heq2, Heq3 in *.
@@ -644,12 +640,96 @@ Proof.
     simpl.
   * Actor.Map.Proofs.compare B A; auto.
     constructor.
-    apply H0. Actor.simplify.
-  * constructor; auto. ChorEnv.specialize_with B.
-    rewrite H0. auto with var_db.
+    { apply H. Actor.simplify. }
+    { apply H0. Actor.simplify. }
+  * ChorEnv.specialize_with B.
+    constructor; auto.
+    { rewrite H. auto with var_db. }
+    { rewrite H0. auto with var_db. }
   * econstructor; eauto.
-Qed. 
+Qed.
 
+
+(* TODO: move this to ChorEnv.v *)
+Lemma ChorEnv_find_concat : forall X A (G1 G2 : ChorEnv.t X),
+  Var.Map.Equal
+    (ChorEnv.find A (ChorEnv.concat G1 G2))
+    (Var.Map.concat (ChorEnv.find A G1) (ChorEnv.find A G2)).
+Admitted.
+#[global] Hint Rewrite ChorEnv_find_concat : var_db.
+
+(* TODO: move to Base *)
+Lemma setminus_union : forall {A} X1 X2 (M : Var.Map.t A),
+  Var.Map.Equal
+    (Var.Map.setminus (Var.FSet.union X1 X2) M)
+    (Var.Map.setminus X1 (Var.Map.setminus X2 M)).
+Proof.
+  intros.
+  intros z. Var.simplify.
+  repeat match goal with
+    | [ |- context[Var.Map.FSetProofs.in_dec ?x ?X ]] =>
+      destruct (Var.Map.FSetProofs.in_dec x X); auto
+    end;
+      Var.simplify.
+Qed.
+#[global] Hint Rewrite @setminus_union : var_db.
+
+Lemma domain_concat : forall X (M1 M2 : Var.Map.t X),
+  Var.FSet.Equal
+    (Var.Map.domain (Var.Map.concat M1 M2))
+    (Var.FSet.union (Var.Map.domain M1) (Var.Map.domain M2)).
+Proof.
+  intros.
+  intros x. Var.simplify.
+Qed.
+#[global] Hint Rewrite domain_concat : var_db.
+
+Lemma find_remove_domain : forall p X G0 D0 τ A (G : ChorEnv.t X),
+  Choreography.Pattern.WellTyped G0 D0 p τ ->
+  Var.Map.Equal
+    (ChorEnv.find A (Choreography.Pattern.remove_domain p G))
+    (Var.Map.setminus (Var.FSet.union (Var.Map.domain (ChorEnv.find A G0)) (Var.Map.domain (ChorEnv.find A D0))) (ChorEnv.find A G)).
+Proof.
+  induction p as [A0 p0 | | p1 p2];
+    intros ? ? ? ? ? ? HWT;
+    inversion HWT; subst; clear HWT.
+  * simpl.
+    autorewrite with var_db.
+    Actor.Map.Tactics.compare A A0.
+    2:{
+      ChorEnv.specialize_with A.
+      Actor.simplify.
+      assert (Heq' : A0 <> A) by auto.
+      specialize (H1 Heq').
+      specialize (H4 Heq').
+      Var.simplify.
+      rewrite H1. rewrite H4.
+      Var.simplify.
+    }
+    { erewrite Expr.Pattern.WT_pattern_vars; eauto.
+      intros z. Var.simplify.
+    }
+
+  * simpl. ChorEnv.specialize_with A.
+    rewrite H, H0.
+    Var.simplify.
+    
+  * simpl.
+    rename IHp1 into IHp2, p2 into IHp1, p3 into p2.
+    erewrite IHp1; eauto.
+    erewrite IHp2; eauto.
+    ChorEnv.specialize_with A.
+    Var.Map.Tactics.reflect_partition.
+    rewrite Heq, Heq0.
+    Var.simplify.
+    intros z.
+    Var.simplify.
+    repeat match goal with
+    | [ |- context[Var.Map.FSetProofs.in_dec ?x ?X ]] =>
+      destruct (Var.Map.FSetProofs.in_dec x X); auto
+    end;
+      Var.simplify.
+Qed.
 
 Lemma WT_EPP : forall G D T C τ,
   Choreography.WellTyped G D T C τ ->
@@ -660,19 +740,26 @@ Proof.
   induction HWT; intros A0;
     simpl in *;
     try discriminate.
-  * eapply Process.WTLetIn
-      with (Δ0 := ChorEnv.find A0 D1'); eauto.
-    { apply WT_EPP_pat; auto. }
-    { (* partition_sym *)
-      ChorEnv.specialize_partition A0.
-      Var.Map.Tactics.reflect_partition.
-      2:{
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D').
-        rewrite (Var.Map.Proofs.concat_sym (ChorEnv.find A0 D1')); auto.
-        reflexivity.
-      }
-      Var.simplify.
+  * eapply Process.WTLetIn; eauto.
+    inversion H; subst; clear H.
+    econstructor; eauto.
+    { apply WT_EPP_pat; eauto. }
+    rewrite H4. autorewrite with var_db.
+    erewrite find_remove_domain; eauto.
+    Var.simplify.
+    intros z.
+    Var.simplify.
+    destruct (Var.Map.find z (ChorEnv.find A0 Γ0))
+      eqn:HfindΓ0; auto.
+    destruct (Var.Map.FSetProofs.in_dec z (Var.Map.domain (ChorEnv.find A0 Γ0))) as [Hin | Hnin]; auto.
+    {
+      (* contradiction *)
+      exfalso.
+      rewrite Var.Map.Proofs.domain_In in Hin.
+      rewrite Var.Map.Properties.F.in_find_iff in Hin.
+      contradiction.
     }
+    
   * (* Ret *)
     Actor.Map.Tactics.compare A0 A; try discriminate.
     2:{ constructor.

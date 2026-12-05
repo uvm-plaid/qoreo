@@ -65,16 +65,17 @@ Module Pattern.
   Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> t -> Expr.Typ.t -> Prop :=
 
   | WTVar : forall Γ Δ x τ,
-    ~ Var.Map.In x Γ ->
+    Var.Map.Empty Γ ->
     Var.Map.Singleton x τ Δ ->
     WellTyped Γ Δ (Var x) τ
 
   | WTBang : forall Γ Δ x τ,
-    Var.Map.MapsTo x τ Γ ->
+    Var.Map.Singleton x τ Γ ->
     Var.Map.Empty Δ ->
     WellTyped Γ Δ (Bang x) (Expr.Typ.BANG τ)
 
   | WTUnit : forall Γ Δ,
+    Var.Map.Empty Γ ->
     Var.Map.Empty Δ ->
     WellTyped Γ Δ Unit Expr.Typ.Unit
 
@@ -99,7 +100,39 @@ Module Pattern.
     Var.Map.Equal Γ' (Var.Map.concat Γ0 (Var.Map.setminus (Var.Map.domain Δ0) Γ)) ->
     Extends Γ Δ p τ Γ' Δ'.
 
+(* TODO: move to Base *)
+#[global] Hint Rewrite Var.Map.Proofs.domain_In : var_db.
 
+  Lemma domain_empty : forall X,
+    Var.FSet.Equal (Var.Map.domain (Var.Map.empty X)) Var.FSet.empty.
+  Proof.
+    intros.
+    rewrite Var.Map.Proofs.domain_Empty; auto with var_db.
+    reflexivity.
+  Qed.
+  #[global] Hint Rewrite domain_empty.
+
+  Lemma WT_pattern_vars : forall Γ Δ p τ,
+    Expr.Pattern.WellTyped Γ Δ p τ ->
+    Var.FSet.Equal
+      (Expr.Pattern.vars p)
+      (Var.FSet.union (Var.Map.domain Γ) (Var.Map.domain Δ)).
+  Proof.
+    intros ? ? ? ? HWT.
+    induction HWT; simpl; Var.simplify.
+    
+    + intros z. Var.simplify.
+    + intros z. Var.simplify. 
+    + intros z. Var.simplify.
+      rewrite Var.Map.FSetProperties.empty_iff.
+      tauto.
+    + intros z.
+      rewrite IHHWT1.
+      rewrite IHHWT2.
+      Var.simplify.
+      Var.Map.Tactics.reflect_partition.
+      Var.simplify.
+  Qed.
 
 End Pattern.
 
