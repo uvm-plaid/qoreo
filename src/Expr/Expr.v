@@ -48,19 +48,71 @@ Module Typ.
 End Typ.
 Export Typ.
 
+Module Pattern.
+  Inductive t :=
+  | Var : Var.t -> t
+  | Bang : Var.t -> t
+  | Unit : t
+  | Pair : t -> t -> t.
+
+  Fixpoint vars (p : Pattern.t) : Var.FSet.t :=
+    match p with
+    | Var y | Bang y => Var.FSet.singleton y
+    | Unit => Var.FSet.empty
+    | Pair p1 p2 => Var.FSet.union (vars p1) (vars p2)
+    end.
+
+  Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> t -> Expr.Typ.t -> Prop :=
+
+  | WTVar : forall Γ Δ x τ,
+    ~ Var.Map.In x Γ ->
+    Var.Map.Singleton x τ Δ ->
+    WellTyped Γ Δ (Var x) τ
+
+  | WTBang : forall Γ Δ x τ,
+    Var.Map.MapsTo x τ Γ ->
+    Var.Map.Empty Δ ->
+    WellTyped Γ Δ (Bang x) (Expr.Typ.BANG τ)
+
+  | WTUnit : forall Γ Δ,
+    Var.Map.Empty Δ ->
+    WellTyped Γ Δ Unit Expr.Typ.Unit
+
+  | WTPair : forall Γ1 Γ2 Δ1 Δ2 Γ Δ p1 p2 τ1 τ2,
+    WellTyped Γ1 Δ1 p1 τ1 ->
+    WellTyped Γ2 Δ2 p2 τ2 ->
+    Var.Map.Partition Γ Γ1 Γ2 ->
+    Var.Map.Partition Δ Δ1 Δ2 ->
+    WellTyped Γ Δ (Pair p1 p2) (Expr.Typ.Tensor τ1 τ2)
+  .
+
+  (* The following judgment, Adds Γ Δ p τ Γ' Δ',
+    adds the variables in p of type τ to Γ;Δ will result in Γ';Δ'
+  *)
+  Inductive Extends Γ Δ p τ Γ' Δ' : Prop :=
+  | Extend :  forall Γ0 Δ0,
+    WellTyped Γ0 Δ0 p τ ->
+    (* It's okay for the variables in Γ0 or Δ0 to occur in Γ; they will just be shadowed. It's not okay for any of the variables to occur in Δ. *)
+    (* Add Δ0 to Δ *)
+    Var.Map.Partition Δ' Δ Δ0 ->
+    (* Add Γ0 to Γ⧵Δ0 *)
+    Var.Map.Equal Γ' (Var.Map.concat Γ0 (Var.Map.setminus (Var.Map.domain Δ0) Γ)) ->
+    Extends Γ Δ p τ Γ' Δ'.
+
+
+
+End Pattern.
+
 Open Scope qoreo.
 
 Inductive t :=
 | Var : Var.t -> t
-| LetIn : Var.t -> t -> t -> t
+| LetIn : Pattern.t -> t -> t -> t
 | Bang : t -> t
-| LetBang : Var.t -> t -> t -> t
 | Bit : bool -> t
 | If : t -> t -> t -> t
 | Unit : t
-| LetUnit : t -> t -> t
 | Pair : t -> t -> t
-| LetPair : Var.t -> Var.t -> t -> t -> t
 | Meas : t -> t
 | QRef : Var.t -> t
 | New : t -> t
@@ -74,7 +126,6 @@ Inductive t :=
 Inductive Val : t -> Prop :=
 | QRefVal : forall q,
   Val (QRef q)
-(*| VarVal : forall x, Val x*)
 | BangVal : forall e,
   Val (Bang e)
 | BitVal  : forall b,
@@ -96,19 +147,16 @@ Fixpoint vars (e : t) : Var.FSet.t :=
   match e with
   | Var x | QRef x => Var.FSet.singleton x 
 
-  | LetIn x e1 e2 | LetBang x e1 e2 =>
-    Var.FSet.add x (Var.FSet.union (vars e1) (vars e2))
+  | LetIn p e1 e2 =>
+    Var.FSet.union (vars e1) (Var.FSet.union (Pattern.vars p) (vars e2))
 
   | Bit _ | Unit => Var.FSet.empty
   | Bang e | Meas e | New e | Unitary _ e =>
     vars e
-  | Pair e1 e2 | App e1 e2 | LetUnit e1 e2 =>
+  | Pair e1 e2 | App e1 e2 =>
     Var.FSet.union (vars e1) (vars e2)
   | If e0 e1 e2 =>
     Var.FSet.union (vars e0) (Var.FSet.union (vars e1) (vars e2))
-  
-  | LetPair x1 x2 e1 e2 =>
-    Var.FSet.add x1 (Var.FSet.add x2 (Var.FSet.union (vars e1) (vars e2)))
   
   | Lambda x _ e' => Var.FSet.add x (vars e')
   | Fix f x _ _ e' => Var.FSet.add f (Var.FSet.add x (vars e'))
@@ -120,6 +168,7 @@ Fixpoint vars (e : t) : Var.FSet.t :=
 (** Operational Semantics *)
 (**************************)
 
+(*
 Inductive Fresh x : Expr.t -> Prop :=
 | FVar : forall y, ~ Var.V.eq x y -> Fresh x (Var y)
 | FLetIn : forall y e1 e2,
@@ -167,75 +216,73 @@ Inductive Fresh x : Expr.t -> Prop :=
   Fresh x e1 -> Fresh x e2 ->
   Fresh x (App e1 e2)
 .
+*)
+
+(* This module could be moved to Var or Map modules *)
+Module Substitution.
+  (* A substitution is a map from variables to types *)
+
+  Fixpoint subst (σ : Var.Map.t Expr.t) (e : Expr.t) :=
+    match e with
+    | Var y => match Var.Map.find y σ with
+               | Some v => v
+               | None   => Var y
+               end
+    | LetIn p e1 e2 =>
+      LetIn p (subst σ e1)
+        (subst (Var.Map.setminus (Pattern.vars p) σ) e2)
+    | Bang e => Bang (subst σ e)
+    | Bit b => Bit b
+    | If e e1 e2 => If (subst σ e) (subst σ e1) (subst σ e2)
+    | Unit => Unit
+    | Pair e1 e2 => Pair (subst σ e1) (subst σ e2)
+    | Meas e => Meas (subst σ e)
+    | QRef q => QRef q
+    | New e => New (subst σ e)
+    | Unitary u e => Unitary u (subst σ e)
+    | Lambda y alpha e =>
+      Lambda y alpha 
+        (subst (Var.Map.remove y σ) e)
+    | Fix g y alpha beta e =>
+      Fix g y alpha beta
+        (subst (Var.Map.remove g (Var.Map.remove y σ)) e)
+    | App e1 e2 => App (subst σ e1) (subst σ e2)
+    end.
+
+
+  Fixpoint of_pattern p v : Var.Map.t Expr.t :=
+    match p, v with
+    | Pattern.Var x, _ => Var.Map.singleton x v
+    | Pattern.Bang x, Bang e => Var.Map.singleton x e
+    | Pattern.Unit, _ => @Var.Map.empty _
+    | Pattern.Pair p1 p2, Pair v1 v2 =>
+      Var.Map.concat (of_pattern p1 v1) (of_pattern p2 v2)
+    | _, _ => @Var.Map.empty _
+    end.
+
+End Substitution.
+
+
 
 (* Assume x is fresh in e, and v is closed *)
-Fixpoint subst x v e :=
-  match e with
-  | Var y => if Var.eq_dec x y then v else Var y
-  | LetIn y e1 e2 =>
-    LetIn y (subst x v e1) (if Var.eq_dec x y then e2 else subst x v e2)
-  | Bang e => Bang (subst x v e)
-  | LetBang y e1 e2 =>
-    LetBang y (subst x v e1) (if Var.eq_dec x y then e2 else subst x v e2)
-  | Bit b => Bit b
-  | If e e1 e2 => If (subst x v e) (subst x v e1) (subst x v e2)
-  | Unit => Unit
-  | LetUnit e1 e2 => LetUnit (subst x v e1) (subst x v e2)
-  | Pair e1 e2 => Pair (subst x v e1) (subst x v e2)
-  | LetPair y1 y2 e1 e2 =>
-    LetPair y1 y2 (subst x v e1)
-      (if Var.eq_dec x y1 then e2
-       else if Var.eq_dec x y2 then e2
-       else subst x v e2)
-  | Meas e => Meas (subst x v e)
-  | QRef q => QRef q
-  | New e => New (subst x v e)
-  | Unitary u e => Unitary u (subst x v e)
-  | Lambda y alpha e =>
-    Lambda y alpha (if Var.eq_dec x y then e else subst x v e)
-  | Fix f y alpha beta e =>
-    Fix f y alpha beta
-            (if Var.eq_dec x f then e
-             else if Var.eq_dec x y then e
-             else subst x v e)
-  | App e1 e2 => App (subst x v e1) (subst x v e2)
-  end.
-
+Definition subst x v e :=
+  Substitution.subst (Var.Map.singleton x v) e.
 
 
 Inductive step : Expr.t -> Var.Map.t nat -> Config.t -> Expr.t -> Var.Map.t nat -> Config.t -> Prop :=
 
 (* Let *)
 | LetC :
-  forall x e1 e2 refs cfg e1' refs' cfg',
+  forall p e1 e2 refs cfg e1' refs' cfg',
   
   step e1 refs cfg e1' refs' cfg' ->
-  step (LetIn x e1 e2) refs cfg (LetIn x e1' e2) refs' cfg'
+  step (LetIn p e1 e2) refs cfg (LetIn p e1' e2) refs' cfg'
 
-| LetB : forall x v1 e2 refs cfg e2' refs',
+| LetB : forall p v1 e2 refs cfg e2' refs',
   Val v1 ->
-  e2' = subst x v1 e2 ->
+  e2' = Substitution.subst (Substitution.of_pattern p v1) e2 ->
   Var.Map.Equal refs' refs ->
-  step (LetIn x v1 e2) refs cfg e2' refs' cfg
-
-(* Bang *)
-(* no reduction under Bang *)
-
-(* LetBang *)
-| LetBangC :
-  forall x e1 e2 refs cfg e1' refs' cfg',
-
-  step e1 refs cfg e1' refs' cfg' ->
-
-  step (LetBang x e1  e2) refs cfg
-       (LetBang x e1' e2) refs' cfg'
-
-| LetBangB : forall x e1 e2 refs cfg e2' refs',
-  e2' = subst x e1 e2 ->
-  Var.Map.Equal refs refs' ->
-
-  step (LetBang x (Bang e1) e2) refs cfg
-       e2' refs' cfg
+  step (LetIn p v1 e2) refs cfg e2' refs' cfg
 
 (* If *)
 | IfC : forall e1 e2 e3 refs cfg e1' refs' cfg',
@@ -253,17 +300,6 @@ Inductive step : Expr.t -> Var.Map.t nat -> Config.t -> Expr.t -> Var.Map.t nat 
   step (If (Bit b) e2 e3) refs cfg
        e' refs' cfg
 
-(* Unit *)
-| LetUnitC : forall e1 e2 refs cfg refs' cfg' e1',
-  step e1 refs cfg e1' refs' cfg' ->
-  step (LetUnit e1 e2) refs cfg (LetUnit e1' e2) refs' cfg'
-
-| LetUnitB : forall e refs cfg refs' cfg' e',
-  Var.Map.Equal refs' refs ->
-  cfg' = cfg ->
-  e' = e ->
-  step (LetUnit Unit e) refs cfg e' refs' cfg'
-
 (* Pair *)
 | PairC1 : forall e1 e2 refs cfg e1' refs' cfg',
   step e1 refs cfg e1' refs' cfg' ->
@@ -276,22 +312,6 @@ Inductive step : Expr.t -> Var.Map.t nat -> Config.t -> Expr.t -> Var.Map.t nat 
   step e2 refs cfg e2' refs' cfg' ->
 
   step (Pair e1 e2) refs cfg (Pair e1 e2') refs' cfg'
-
-(* LetPair *)
-| LetPairC : forall x1 x2 e1 e2 refs cfg e1' refs' cfg',
-
-  step e1 refs cfg e1' refs' cfg' ->
-
-  step (LetPair x1 x2 e1 e2) refs cfg
-       (LetPair x1 x2 e1' e2) refs' cfg'
-
-| LetPairB : forall x1 x2 v1 v2 e' refs cfg e'' refs',
-  Val (Pair v1 v2) ->
-  e'' = subst x2 v2 (subst x1 v1 e') ->
-  Var.Map.Equal refs refs' ->
-
-  step (LetPair x1 x2 (Pair v1 v2) e') refs cfg 
-        e'' refs' cfg
 
 | AppC1 : forall e1 e2 refs cfg e1' refs' cfg',
 
@@ -403,16 +423,16 @@ Inductive WellTyped : Var.Map.t Typ.t -> Var.Map.t Typ.t -> Var.Map.t nat -> Exp
   Var.Map.MapsTo x τ Γ ->
   WellTyped Γ Δ Θ (Var x) τ
 
-| WTLetIn : forall Δ1 Δ2 Θ1 Θ2 τ Γ Δ Θ x e1 e2 τ',
+| WTLetIn : forall Δ1 Δ2 Δ2' Γ' Θ1 Θ2 τ Γ Δ Θ p e1 e2 τ',
   WellTyped Γ Δ1 Θ1 e1 τ ->
 
-  WellTyped (Var.Map.remove x Γ) (Var.Map.add x τ Δ2) Θ2 e2 τ' ->
+  Pattern.Extends Γ Δ2 p τ Γ' Δ2' ->
+  WellTyped Γ' Δ2' Θ2 e2 τ' ->
   
   Var.Map.Partition Δ Δ1 Δ2 ->
-  ~ Var.Map.In x Δ2 ->
   Var.Map.Partition Θ Θ1 Θ2 ->
 
-  WellTyped Γ Δ Θ (LetIn x e1 e2) τ'
+  WellTyped Γ Δ Θ (LetIn p e1 e2) τ'
 
 | WTBang : forall Γ Δ Θ e τ,
   WellTyped Γ Δ Θ e τ ->
@@ -421,16 +441,6 @@ Inductive WellTyped : Var.Map.t Typ.t -> Var.Map.t Typ.t -> Var.Map.t nat -> Exp
   Var.Map.Empty Θ ->
 
   WellTyped Γ Δ Θ (Bang e) (BANG τ)
-
-| WTLetBang : forall τ Δ1 Δ2 Θ1 Θ2 Γ Δ Θ x e1 e2 τ',
-  WellTyped Γ Δ1 Θ1 e1 (BANG τ) ->
-  WellTyped (Var.Map.add x τ Γ) Δ2 Θ2 e2 τ' ->
-
-  Var.Map.Partition Δ Δ1 Δ2 ->
-  Var.Map.Partition Θ Θ1 Θ2 ->
-  ~ Var.Map.In x Δ2 ->
-
-  WellTyped Γ Δ Θ (LetBang x e1 e2) τ'
 
 | WTBit : forall Γ Δ Θ b,
   Var.Map.Empty Δ ->
@@ -453,17 +463,6 @@ Inductive WellTyped : Var.Map.t Typ.t -> Var.Map.t Typ.t -> Var.Map.t nat -> Exp
   Var.Map.Empty Θ ->
   WellTyped Γ Δ Θ Unit Typ.Unit
 
-
-| WTLetUnit : forall Δ1 Δ2 Θ1 Θ2 Γ Δ Θ e1 e2 τ,
-  WellTyped Γ Δ1 Θ1 e1 Typ.Unit ->
-  WellTyped Γ Δ2 Θ2 e2 τ ->
-
-  Var.Map.Partition Δ Δ1 Δ2 ->
-  Var.Map.Partition Θ Θ1 Θ2 ->
-
-  WellTyped Γ Δ Θ (LetUnit e1 e2) τ
-
-
 | WTPair : forall Δ1 Δ2 Θ1 Θ2 Γ Δ Θ e1 e2 τ1 τ2,
   WellTyped Γ Δ1 Θ1 e1 τ1 ->
   WellTyped Γ Δ2 Θ2 e2 τ2 ->
@@ -472,21 +471,6 @@ Inductive WellTyped : Var.Map.t Typ.t -> Var.Map.t Typ.t -> Var.Map.t nat -> Exp
   Var.Map.Partition Θ Θ1 Θ2 ->
 
   WellTyped Γ Δ Θ (Pair e1 e2) (Tensor τ1 τ2)
-
-| WTLetPair : forall Δ1 Δ2 Θ1 Θ2 τ1 τ2 Γ Δ Θ x1 x2 e e' τ',
-
-  WellTyped Γ Δ1 Θ1 e (Tensor τ1 τ2) ->
-  WellTyped (Var.Map.remove x1 (Var.Map.remove x2 Γ))
-            (Var.Map.add x1 τ1 (Var.Map.add x2 τ2 Δ2))
-            Θ2 e' τ' ->
-  
-  Var.Map.Partition Δ Δ1 Δ2 ->
-  ~ Var.Map.In x1 Δ2 ->
-  ~ Var.Map.In x2 Δ2 ->
-  x1 <> x2 ->
-  Var.Map.Partition Θ Θ1 Θ2 ->
-
-  WellTyped Γ Δ Θ (LetPair x1 x2 e e') τ'
 
 | WTMeas : forall Γ Δ Θ e,
   WellTyped Γ Δ Θ e QUBIT ->

@@ -1823,6 +1823,22 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       reflexivity.
     Qed.
 
+
+    Lemma setminus_in_iff : forall z X A (m : M.t A),
+      M.In z (setminus X m)
+      <->
+      M.In z m /\ ~ FSet.In z X.
+    Proof.
+      intros. split; [intros [? Hin] | intros [[? Hin] Hnin]].
+      * apply setminus_mapsto_iff in Hin.
+        destruct Hin as [Hnin Hin].
+        split; auto.
+        econstructor; eauto.
+      * econstructor.
+        apply setminus_mapsto_iff.
+        split; eauto.
+    Qed.
+
     Lemma removeA_eqlistA : forall ls A,
       ~ SetoidList.InA E.eq A ls ->
       SetoidList.eqlistA E.eq (SetoidList.removeA E.eq_dec A ls) ls.

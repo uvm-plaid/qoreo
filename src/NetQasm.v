@@ -126,18 +126,9 @@ Fixpoint render_expr (e : Expr.t) : string :=
   | Expr.Bang e1 => render_expr e1
   | Expr.Bit b => bool_literal b
   | Expr.Unit => "()"
-  | Expr.LetUnit e1 e2 => render_expr e1 +:+ ";"
   | Expr.If e0 e1 e2 =>
       "(" +:+ render_expr e1 +:+ " if " +:+ render_expr e0 +:+ " else " +:+ render_expr e2 +:+ ")"
   | Expr.Pair e1 e2 => unsupported
-  | Expr.LetBang x e1 e2 =>
-      match e1 with
-      | Expr.Var y =>
-          if Var.eq_dec x y
-          then render_expr e2
-          else unsupported
-      | _ => unsupported
-      end
   | Expr.Meas e1 => emit_call "rt.Meas" [render_expr e1]
   | Expr.New (Expr.Bit b) => emit_call "rt.new" [bool_literal b]
   | Expr.Unitary u e1 =>

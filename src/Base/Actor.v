@@ -82,6 +82,7 @@ Create HintDb actor_db.
   #[global] Hint Rewrite Map.Proofs.remove_remove : actor_db.
 
   #[global] Hint Rewrite @Map.FSetProofs.setminus_mapsto_iff : actor_db.
+  #[global] Hint Rewrite Map.FSetProofs.setminus_in_iff : var_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_add : actor_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_singleton : actor_db.
   #[global] Hint Rewrite Map.FSetProofs.find_setminus : actor_db.

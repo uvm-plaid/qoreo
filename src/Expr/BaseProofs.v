@@ -68,8 +68,66 @@ Qed.
 (** * Typing Relation is Proper *)
 (********************************)
 
+(* The Pattern typing relation is proper *)
+
+Lemma Pattern_WellTyped_context_equal :
+  forall Γ Δ p τ,
+    Pattern.WellTyped Γ Δ p τ ->
+  forall Γ' Δ',
+    Var.Map.Equal Γ Γ' ->
+    Var.Map.Equal Δ Δ' ->
+    Pattern.WellTyped Γ' Δ' p τ.
+Proof.
+  intros Γ Δ p τ He.
+  induction He; intros Γ0 Δ0 HΓ HΔ;
+    try (
+      econstructor;
+      try apply IHHe;
+      try apply IHHe1;
+      try apply IHHe2;
+      try apply IHHe3;
+      try rewrite <- HΔ;
+      try rewrite <- HΓ;
+      try reflexivity;
+      eauto;
+      fail).
+Qed.
 
 
+Global Instance PatternWellTypedProper : 
+  Proper (Var.Map.Equal ==> Var.Map.Equal ==> eq ==> eq ==> iff) Pattern.WellTyped.
+Proof.
+  intros Γ1 Γ2 HΓ
+    Δ1 Δ2 HΔ
+    p1 p2 Hp
+    τ1 τ2 Hτ; subst.
+  split; intros; eapply Pattern_WellTyped_context_equal; eauto;
+    try (symmetry; auto).
+Qed.
+
+(* The Extends relation is proper *)
+Global Instance ExtendsProper : 
+  Proper (Var.Map.Equal ==> Var.Map.Equal ==> eq ==> eq ==> Var.Map.Equal ==> Var.Map.Equal ==> iff) Pattern.Extends.
+Proof.
+  intros Γ1 Γ2 HΓ
+    Δ1 Δ2 HΔ
+    p1 p2 Hp
+    τ1 τ2 Hτ
+    Γ1' Γ2' HΓ'
+    Δ1' Δ2' HΔ';
+    subst.
+  split; inversion 1; econstructor;
+    eauto;
+      try rewrite <- HΔ;
+      try rewrite <- HΓ;
+      try rewrite <- HΔ';
+      try rewrite <- HΓ';
+      try reflexivity;
+      auto.
+  * rewrite HΔ, HΔ'; auto.
+  * rewrite HΓ, HΓ'; auto.
+Qed.
+  
 (* The stronger statement would be 
 to define alpha equivalence for Expr.tessions
 and then to prove this with respect to
@@ -143,32 +201,32 @@ Proof.
     reflect_partition;
     Var.simplify.
   * compare x z; tauto.
-  * destruct HΔ as [HΔ1 | HΔ2].
-    { apply (IHHWT1 z); auto. }
-    compare x z.
-    apply (IHHWT2 z); autorewrite with var_db;
-      tauto.
-  * destruct HΔ as [HΔ1 | HΔ2].
-    { apply (IHHWT1 z); auto. }
-    compare x z.
-    apply (IHHWT2 z); autorewrite with var_db;
-      intuition.
-  * destruct HΔ as [HΔ1 | HΔ2].
-    { apply (IHHWT1 z); auto. }
-    { apply (IHHWT2 z); auto. }
-  * destruct HΔ as [HΔ1 | HΔ2].
-    { apply (IHHWT1 z); auto. }
-    { apply (IHHWT2 z); auto. }
-  * (* LetUnit *)
+  * (* z ∈ Δ implies z ∈ Δ1 or z ∈ Δ2 *)
     destruct HΔ as [HΔ1 | HΔ2].
     { apply (IHHWT1 z); auto. }
-    apply (IHHWT2 z); auto.
+    inversion H; subst; clear H.
+    (* Γ' = Γ0 ∪ Γ ⧵ dom(Δ0) *)
+    assert (Var.Map.In z Γ').
+    {
+      rewrite H2. autorewrite with var_db.
+      right.
+      split; auto.
+      (* since z ∈ Δ2 and Δ2 ⊥ Δ0, therefore z∉ Δ0 *)
+      intros contr.
+      Var.Map.Tactics.reflect_partition.
+      apply (Hdisj1 z).
+      split; auto.
+      apply Var.Map.Proofs.domain_In; auto.
+    }
+
+    apply (IHHWT2 z); autorewrite with var_db; auto.
+    { Var.Map.Tactics.reflect_partition. Var.simplify. }
   * destruct HΔ as [HΔ1 | HΔ2].
     { apply (IHHWT1 z); auto. }
-    compare x1 z.
-    compare x2 z.
-    apply (IHHWT2 z); autorewrite with var_db;
-      tauto.
+    { apply (IHHWT2 z); auto. }
+  * destruct HΔ as [HΔ1 | HΔ2].
+    { apply (IHHWT1 z); auto. }
+    { apply (IHHWT2 z); auto. }
   * apply (IHHWT z); auto.
   * apply (IHHWT z); auto.
   * apply (IHHWT z); auto.

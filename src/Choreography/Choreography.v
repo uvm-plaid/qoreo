@@ -91,33 +91,25 @@ Import List.ListNotations.
 
 Module Pattern.
   Inductive t :=
-  | Var : Actor.t -> Var.t -> t
-  | VarPair : Actor.t -> Var.t -> Var.t -> t
+  | Loc : Actor.t -> Expr.Pattern.t -> t
   | Unit : t
   | Pair : t -> t -> t
-  | Bang : Actor.t -> Var.t -> t
-  (* TODO: also want to add LetLocalPair and LetLocalUnit,
-     or something similar...  *)
   .
 
   Fixpoint actors (p : t) : Actor.FSet.t :=
     match p with
-    | Var A _ | Bang A _ | VarPair A _ _ => Actor.FSet.singleton A
+    | Loc A _ => Actor.FSet.singleton A
     | Unit => Actor.FSet.empty
     | Pair p1 p2 => Actor.FSet.union (actors p1) (actors p2)
     end.
 
     Fixpoint in_pat A (x : Var.t) (p : Pattern.t) : bool :=
       match p with
-      | Pattern.Var B y | Pattern.Bang B y =>
-        if Actor.eq_dec A B 
-        then if Var.eq_dec x y then true else false
-        else false
-      | Pattern.VarPair B y1 y2 =>
+      | Loc B p' =>
         if Actor.eq_dec A B
-        then if Var.eq_dec x y1 then true
-             else if Var.eq_dec x y2 then true
-             else false
+        then if Var.Map.FSetProofs.in_dec x (Expr.Pattern.vars p')
+        then true
+        else false
         else false
       | Pattern.Unit => false
       | Pattern.Pair p1 p2 => in_pat A x p1 || in_pat A x p2
@@ -127,22 +119,14 @@ Module Pattern.
   Import ChorEnv.Notation.
 
   Inductive WellTyped : ChorEnv.t Expr.Typ.t -> ChorEnv.t Expr.Typ.t -> t -> Typ.t -> Prop :=
-  | WTVar : forall G D A x tau,
 
-    ChorEnv.Empty G ->
+  | WTLoc : forall G D A p tau,
+
+    ChorEnv.EmptyExcept (Actor.FSet.singleton A) G ->
     ChorEnv.EmptyExcept (Actor.FSet.singleton A) D ->
-    Var.Map.Singleton x tau (D!!A) ->
+    Expr.Pattern.WellTyped (G!!A) (D!!A) p tau ->
 
-    WellTyped G D (Var A x) (Typ.Local A tau)
-
-  | WTVarPair : forall G D x1 x2 A tau1 tau2,
-
-    x1 <> x2 ->
-    ChorEnv.Empty G ->
-    ChorEnv.EmptyExcept (Actor.FSet.singleton A) D ->
-    Var.Map.Equal (D!!A) (Var.Map.add x1 tau1 (Var.Map.singleton x2 tau2)) ->
-
-    WellTyped G D (VarPair A x1 x2) (Typ.Local A (Expr.Typ.Tensor tau1 tau2))
+    WellTyped G D (Loc A p) (Typ.Local A tau)
 
   | WTUnit : forall G D,
     ChorEnv.Empty G ->
@@ -159,13 +143,6 @@ Module Pattern.
 
     WellTyped G D (Pair p1 p2) (Typ.Tensor tau1 tau2)
 
-  | WTBang : forall G D A x tau,
-
-    ChorEnv.EmptyExcept (Actor.FSet.singleton A) G ->
-    Var.Map.Singleton x tau (G!!A) ->
-    ChorEnv.Empty D ->
-
-    WellTyped G D (Bang A x) (Typ.Local A (Expr.Typ.BANG tau))
   .
 
 
@@ -182,20 +159,26 @@ Module Pattern.
     split; intros; eapply WellTypedProper'; eauto;
       symmetry; auto.
   Qed.
+
+  Fixpoint remove_domain (p : t) {X} (σ : ChorEnv.t X) : ChorEnv.t X :=
+    match p with
+    | Loc A p0 => Actor.Map.add A (Var.Map.setminus (Expr.Pattern.vars p0) (ChorEnv.find A σ)) σ
+    | Unit => σ
+    | Pair p1 p2 => remove_domain p1 (remove_domain p2 σ)
+    end.
+
 End Pattern.
 
 
 Module Choreography.
     Inductive t : Type :=
 
-    (*| Var   : Actor.t -> Var.t -> t*)
     | LetIn : Pattern.t -> t -> t -> t
 
     | Loc : Actor.t -> Expr.t -> t
 
     | Unit   : t
     | Pair    : t -> t -> t
-    (*| Bang    : t -> t*)
     | Send : Actor.t -> Expr.t -> Actor.t -> t
     | EPR : Actor.t -> Actor.t -> t
     | If  : Actor.t -> Expr.t -> t -> t -> t
@@ -217,40 +200,41 @@ Module Choreography.
       end.
 
 
-    Fixpoint subst A (x : Var.t) (v : Expr.t) (C : t) : t :=
+    Fixpoint subst (σ : ChorEnv.t Expr.t) (C : t) : t :=
       match C with
-      | Loc B e => Loc B (if Actor.eq_dec A B then Expr.subst x v e else e)
-      (*| Var B y =>
-        if Actor.eq_dec A B 
-        then if Var.eq_dec x y then Loc A v else Var B y
-        else Var B y*)
+      | Loc B e => Loc B (Expr.Substitution.subst (ChorEnv.find B σ) e) 
+
       | LetIn p C1 C2 =>
-          LetIn p (subst A x v C1) (if Pattern.in_pat A x p then C2 else subst A x v C2)
+          LetIn p (subst σ C1) 
+            (subst (Pattern.remove_domain p σ) C2)
 
       | Unit => Unit
-      | Pair C1 C2 => Pair (subst A x v C1) (subst A x v C2)
-      | Send B1 e B2 => Send B1 (if Actor.eq_dec A B1 then Expr.subst x v e else e) B2
+      | Pair C1 C2 => Pair (subst σ C1) (subst σ C2)
+      | Send B1 e B2 => Send B1 (Expr.Substitution.subst (ChorEnv.find B1 σ) e) B2
       | EPR B1 B2 => EPR B1 B2
       | If B e C1 C2 =>
-        If B (if Actor.eq_dec A B then Expr.subst x v e else e)
-           (subst A x v C1)
-           (subst A x v C2)
+        If B (Expr.Substitution.subst (ChorEnv.find B σ) e)
+           (subst σ C1)
+           (subst σ C2)
       end.
 
-    Fixpoint subst_pat (p : Pattern.t) (v : t) (C : t) : t :=
-      match p, v with
-      | Pattern.Var A x, Loc A' v' =>
-        if Actor.eq_dec A A' then subst A x v' C else C
-      | Pattern.Bang A x, Loc A' (Expr.Bang e') =>
-        if Actor.eq_dec A A' then subst A x e' C else C
-      | Pattern.VarPair A x1 x2, Loc A' (Expr.Pair v1 v2) =>
-        if Actor.eq_dec A A' then subst A x1 v1 (subst A x2 v2 C) else C
-      | Pattern.Unit, _ => C
-      | Pattern.Pair p1 p2, Pair v1 v2 =>
-        subst_pat p1 v1 (subst_pat p2 v2 C)
 
-      | _, _ => C
+    Fixpoint substitution_of_pattern (p : Pattern.t) (V : t) : ChorEnv.t Expr.t :=
+      match p, V with
+      | Pattern.Loc A p', Loc A' v =>
+        if Actor.eq_dec A A'
+        then Actor.Map.singleton A (Expr.Substitution.of_pattern p' v)
+        else ChorEnv.empty
+
+      | Pattern.Unit, _ => ChorEnv.empty
+      | Pattern.Pair p1 p2, Pair V1 V2 =>
+        ChorEnv.concat (substitution_of_pattern p1 V1) (substitution_of_pattern p2 V2)
+      | _, _ => ChorEnv.empty
       end.
+
+
+    Definition subst_pat (p : Pattern.t) (v : t) (C : t) : t :=
+      subst (substitution_of_pattern p v) C.
 
     
     Inductive Val : t -> Prop :=
@@ -283,24 +267,14 @@ Import Choreography.
 
       step (LetIn p C1 C2) T cfg l (LetIn p C1' C2) T' cfg'
 
-    | LetInVarB  : forall A x v C T cfg C' T' cfg',
+    | LetInLocalB : forall A p v C T cfg C' T' cfg',
 
       Expr.Val v ->
-
-      C' = subst A x v C ->
+      C' = subst (Actor.Map.singleton A (Expr.Substitution.of_pattern p v)) C ->
       ChorEnv.Equal T' T ->
       cfg' = cfg ->
 
-      step (LetIn (Pattern.Var A x) (Loc A v) C) T cfg
-           (Label.Loc A)
-           C' T' cfg'
-    | LetInBangB  : forall A x e C T cfg C' T' cfg',
-
-      C' = subst A x e C ->
-      ChorEnv.Equal T' T ->
-      cfg' = cfg ->
-
-      step (LetIn (Pattern.Bang A x) (Loc A (Expr.Bang e)) C) T cfg
+      step (LetIn (Pattern.Loc A p) (Loc A v) C) T cfg
            (Label.Loc A)
            C' T' cfg'
 
@@ -314,21 +288,6 @@ Import Choreography.
            Label.Epsilon
            (LetIn p1 v1 (LetIn p2 v2 C)) T' cfg'
 
-    | LetInVarPairB : forall x1 x2 v1 v2 C T cfg T' cfg' C' A,
-
-      Expr.Val v1 ->
-      Expr.Val v2 ->
-
-      C' = subst A x1 v1 (subst A x2 v2 C) ->
-      ChorEnv.Equal T' T ->
-      cfg' = cfg ->
-
-      step (LetIn (Pattern.VarPair A x1 x2)
-                  (Loc A (Expr.Pair v1 v2))
-                  C) T cfg
-          (Label.Loc A)
-          C' T' cfg'
-
     | LetInUnitB : forall C T cfg T' cfg',
 
       ChorEnv.Equal T' T ->
@@ -341,7 +300,7 @@ Import Choreography.
     | LetInDelay : forall (p : Pattern.t) C1 C2 T cfg l C2' T' cfg',
 
       step C2 T cfg l C2' T' cfg' ->
-      Actor.FSet.Empty (Actor.FSet.inter (Label.actors l) (Actor.FSet.union (Pattern.actors p) (actors C1))) ->
+      Actor.FSet.Empty (Actor.FSet.inter (Label.actors l) (actors C1)) ->
 
       step (LetIn p C1 C2) T cfg
            l
@@ -467,20 +426,12 @@ Import ChorEnv.Notation.
 Inductive WellTyped :
   ChorEnv.t Expr.Typ.t -> ChorEnv.t Expr.Typ.t -> ChorEnv.t nat -> Choreography.t -> Typ.t -> Prop :=
 
-(*
-| WTVar : forall G D T A x (tau : Expr.Typ.t),
-  ~ Var.Map.In x (G!!!A) ->
-  ChorEnv.Equal D (Actor.Map.singleton A (Var.Map.singleton x tau)) ->
-  ChorEnv.Empty T ->
-
-  WellTyped G D T (Choreography.Var A x) (Typ.Local A tau)
-  *)
-
 | WTLetIn : forall tau D1 D2 T1 T2 G' G1' D1' D' T G D p C1 C2 tau',
   WellTyped G D1 T1 C1 tau ->
   Pattern.WellTyped G1' D1' p tau ->
   WellTyped G' D' T2 C2 tau' ->
 
+  (* TODO: change this so that you can shadow variables in G? *)
   ChorEnv.Partition D D1 D2 ->
   ChorEnv.Partition D' D1' D2 ->
   ChorEnv.Partition T T1 T2 ->

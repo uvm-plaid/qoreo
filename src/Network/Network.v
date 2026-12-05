@@ -36,6 +36,7 @@ Open Scope list_scope.
 Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
 
+Module Pattern := Expr.Pattern.
 
 Module Typ.
   (*
@@ -57,125 +58,6 @@ Module Typ.
 
 
 End Typ.
-
-
-(* We actually will want our own patterns here, without Actor names. *)
-Module Pattern.
-  Inductive t :=
-  | Var : Var.t -> t
-  | Unit : t
-  | Pair : t -> t -> t
-  | Bang : Var.t -> t.
-
-  Fixpoint in_pat (x : Var.t) (p : t) : bool :=
-    match p with
-    | Var y | Bang y =>
-      if Var.eq_dec x y then true else false
-    | Unit => false
-    | Pair p1 p2 => in_pat x p1 || in_pat x p2
-    (*| Pair y1 y2 => if Var.eq_dec x y1 then true
-                    else if Var.eq_dec x y2 then true
-                    else false
-                    *)
-    end.
-
-  Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> t -> Expr.Typ.t -> Prop :=
-
-  | WTVar : forall Γ Δ x τ,
-    ~ Var.Map.In x Γ ->
-    Var.Map.Singleton x τ Δ ->
-    WellTyped Γ Δ (Var x) τ
-
-  | WTBang : forall Γ Δ x τ,
-    Var.Map.MapsTo x τ Γ ->
-    Var.Map.Empty Δ ->
-    WellTyped Γ Δ (Bang x) (Expr.Typ.BANG τ)
-
-  | WTUnit : forall Γ Δ,
-    Var.Map.Empty Δ ->
-    WellTyped Γ Δ Unit Expr.Typ.Unit
-
-  | WTPair : forall Γ1 Γ2 Δ1 Δ2 Γ Δ p1 p2 τ1 τ2,
-    WellTyped Γ1 Δ1 p1 τ1 ->
-    WellTyped Γ2 Δ2 p2 τ2 ->
-    Var.Map.Partition Γ Γ1 Γ2 ->
-    Var.Map.Partition Δ Δ1 Δ2 ->
-    WellTyped Γ Δ (Pair p1 p2) (Expr.Typ.Tensor τ1 τ2)
-  .
-
-  Fixpoint epp (A : Actor.t) (p : Choreography.Pattern.t) : t :=
-    match p with
-    | Choreography.Pattern.Var B x =>
-      if Actor.eq_dec A B then Var x else Unit
-    | Choreography.Pattern.Bang B x =>
-      if Actor.eq_dec A B then Bang x else Unit
-    | Choreography.Pattern.VarPair B x1 x2 =>
-      if Actor.eq_dec A B then Pair (Var x1) (Var x2) else Unit
-    | Choreography.Pattern.Unit => Unit
-    | Choreography.Pattern.Pair p1 p2 => Pair (epp A p1) (epp A p2)
-    end.
-
-  (*
-  Lemma WT_epp_None : forall p G D τ A,
-    Choreography.Pattern.WellTyped G D p τ ->
-    epp A p = None ->
-    Typ.epp A τ = None.
-  Proof.
-    intros p G D τ A HWT.
-    induction HWT; intros Hepp; simpl in *; auto.
-    * Actor.Map.Tactics.compare A A0; auto; discriminate.
-    * destruct (epp A p1) as [p1' | ] eqn:Hp1'.
-      { destruct (epp A p2); discriminate. }
-      rewrite IHHWT1; auto.
-
-    * Actor.Map.Tactics.compare A A0; auto; discriminate.
-  Qed.
-  *)
-  
-
-  Lemma WT_EPP : forall p G D τ,
-    Choreography.Pattern.WellTyped G D p τ ->
-    forall A,
-    WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (epp A p) (Typ.epp A τ).
-  Proof.
-    intros ? ? ? ? HWT;
-      induction HWT;
-        intros A0; simpl.
-    * specialize (H A0); specialize (H0 A0).
-      Actor.Map.Tactics.compare A0 A;
-        constructor;
-        ChorEnv.simplify.
-      Var.solve.
-    * specialize (H0 A0); specialize (H1 A0).
-      Actor.Map.Tactics.compare A0 A.
-      2:{ constructor; ChorEnv.simplify. }
-      eapply WTPair with
-        (Γ1 := Var.Map.empty _)
-        (Γ2 := Var.Map.empty _)
-        (Δ1 := Var.Map.singleton x1 tau1)
-        (Δ2 := Var.Map.singleton x2 tau2).
-      + constructor; Var.simplify. 
-      + constructor; Var.simplify. 
-      + rewrite H0. auto with var_db.
-      + rewrite H2.
-        Var.Map.Tactics.reflect_partition;
-          Var.simplify.
-        unfold Var.Map.singleton.
-        Var.solve.
-
-    * constructor; auto. specialize (H0 A0). Var.solve.
-    * econstructor; auto.
-    * specialize (H A0); specialize (H1 A0).
-      ChorEnv.simplify.
-      + constructor; Var.solve.
-        rewrite H0.
-        Var.simplify.
-      + constructor; auto.
-        rewrite H1. auto with var_db.
-  Qed.
-
-
-End Pattern.
 
 
 Module Label.
@@ -236,8 +118,7 @@ End Label.
 Module Process.
     Inductive t : Type :=
 
-    (*| Var   : Var.t -> t*)
-    | LetIn : Pattern.t -> t -> t -> t
+    | LetIn : Expr.Pattern.t -> t -> t -> t
 
     | Ret : Expr.t -> t
 
@@ -250,39 +131,33 @@ Module Process.
     | ReceiveIf    : Actor.t -> t -> t -> t
     .
 
-    Fixpoint subst (x : Var.t) (v : Expr.t) (P : t) : t :=
+    Fixpoint subst (σ : Var.Map.t Expr.t) (P : t) : t :=
     match P with
-    (*| Var y => if Var.eq_dec x y then Ret v else Var y*)
     | LetIn p P1 P2 =>
-      LetIn p (subst x v P1)
-        (if Pattern.in_pat x p
-          then P2
-          else subst x v P2)
-    | Ret e => Ret (Expr.subst x v e)
+      LetIn p (subst σ P1)
+        (subst (Var.Map.setminus (Expr.Pattern.vars p) σ) P2)
+    | Ret e => Ret (Expr.Substitution.subst σ e)
     | Unit => Unit
-    | Pair P1 P2 => Pair (subst x v P1) (subst x v P2)
-    | Send e B => Send (Expr.subst x v e) B
+    | Pair P1 P2 => Pair (subst σ P1) (subst σ P2)
+    | Send e B => Send (Expr.Substitution.subst σ e) B
     | Receive B => Receive B
     | EPR B => EPR B
     | SendIf e tgts P1 P2 =>
-      SendIf (Expr.subst x v e) tgts (subst x v P1) (subst x v P2)
+      SendIf (Expr.Substitution.subst σ e) tgts (subst σ P1) (subst σ P2)
     | ReceiveIf B P1 P2 =>
-      ReceiveIf B (subst x v P1) (subst x v P2)
+      ReceiveIf B (subst σ P1) (subst σ P2)
     end.
 
-    Fixpoint subst_pat p (v : t) P :=
-    match p, v with
-      | Pattern.Var x, Ret v' =>
-        subst x v' P
-      | Pattern.Bang x, Ret (Expr.Bang e') =>
-        subst x e' P
-      | Pattern.Unit, Unit => P
-      | Pattern.Pair p1 p2, Pair v1 v2 =>
-        subst_pat p1 v1 (subst_pat p2 v2 P)
-      | Pattern.Pair p1 p2, Ret (Expr.Pair v1 v2) =>
-        subst_pat p1 (Ret v1) (subst_pat p2 (Ret v2) P)
 
-      | _, _ => P
+    Fixpoint subst_pat p (v : t) : Var.Map.t Expr.t :=
+    match p, v with
+      | Pattern.Var x, Ret v' => Var.Map.singleton x v'
+      | Pattern.Bang x, Ret (Expr.Bang e') => Var.Map.singleton x e'
+      | Pattern.Unit, Unit => Var.Map.empty _
+      | Pattern.Pair p1 p2, Pair v1 v2 =>
+        Var.Map.concat (subst_pat p1 v1) (subst_pat p2 v2)
+
+      | _, _ => Var.Map.empty _
       end.
 
     Inductive Val : t -> Prop :=
@@ -412,7 +287,7 @@ Module Process.
 
     | LetInB : forall p v P2 T cfg P2' T' cfg',
       Val v ->
-      P2' = subst_pat p v P2 ->
+      P2' = subst (subst_pat p v) P2 ->
       Var.Map.Equal T' T ->
       cfg' = cfg ->
       step (LetIn p v P2)
@@ -665,22 +540,16 @@ Module Network.
   Qed.
 End Network.
 
-(*
-Fixpoint epp_pat (A : Actor.t) (pat : Choreography.Pattern.t) : Pattern.t :=
+Fixpoint epp_pat (A : Actor.t) (pat : Choreography.Pattern.t) : Expr.Pattern.t :=
   match pat with
-  | Choreography.Pattern.Var B x =>
+  | Choreography.Pattern.Loc B p =>
     if Actor.eq_dec A B
-    then Pattern.Var x
+    then p
     else Pattern.Unit
   | Choreography.Pattern.Unit => Pattern.Unit
   | Choreography.Pattern.Pair pat1 pat2 =>
     Pattern.Pair (epp_pat A pat1) (epp_pat A pat2)
-  | Choreography.Pattern.Bang B x =>
-    if Actor.eq_dec A B
-    then Pattern.Bang x
-    else Pattern.Unit
   end.
-  *)
 
 Fixpoint epp (A : Actor.t) (c : Choreography.t) : Process.t :=
   match c with
@@ -695,7 +564,7 @@ Fixpoint epp (A : Actor.t) (c : Choreography.t) : Process.t :=
   | Choreography.Pair C1 C2 => Process.Pair (epp A C1) (epp A C2)
 
   | Choreography.LetIn pat C1 C2 =>
-    Process.LetIn (Pattern.epp A pat) (epp A C1) (epp A C2)
+    Process.LetIn (epp_pat A pat) (epp A C1) (epp A C2)
 
   | Choreography.Send B1 e B2 =>
     if Actor.eq_dec A B1
@@ -764,6 +633,24 @@ Proof.
 Admitted.
 *)
 
+
+Lemma WT_EPP_pat : forall G D p τ,
+  Choreography.Pattern.WellTyped G D p τ ->
+  forall A,
+  Expr.Pattern.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (epp_pat A p) (Typ.epp A τ).
+Proof.
+  intros ? ? ? ? HWT.
+  induction HWT; intros B;
+    simpl.
+  * Actor.Map.Proofs.compare B A; auto.
+    constructor.
+    apply H0. Actor.simplify.
+  * constructor; auto. ChorEnv.specialize_with B.
+    rewrite H0. auto with var_db.
+  * econstructor; eauto.
+Qed. 
+
+
 Lemma WT_EPP : forall G D T C τ,
   Choreography.WellTyped G D T C τ ->
   forall A,
@@ -775,7 +662,7 @@ Proof.
     try discriminate.
   * eapply Process.WTLetIn
       with (Δ0 := ChorEnv.find A0 D1'); eauto.
-    { apply Pattern.WT_EPP; auto. }
+    { apply WT_EPP_pat; auto. }
     { (* partition_sym *)
       ChorEnv.specialize_partition A0.
       Var.Map.Tactics.reflect_partition.
