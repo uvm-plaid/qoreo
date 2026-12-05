@@ -152,7 +152,93 @@ Module Pattern.
     ChorEnv.Equal G G' ->
     ChorEnv.Equal D D' -> 
     WellTyped G' D' p tau.
-  Admitted.
+  Proof.
+    intros G D p tau H.
+    induction H; intros G' D' HG HD.
+    - econstructor.
+      + unfold ChorEnv.EmptyExcept in *.
+        intros B HB.
+        unfold Var.Map.Empty, Var.Map.Raw.Empty in *.
+        intros x e Hmap.
+        apply (H B HB x e).
+        apply (proj2
+          (Var.Map.Properties.F.find_mapsto_iff (G !! B) x e)).
+        rewrite (HG B x).
+        apply (proj1
+          (Var.Map.Properties.F.find_mapsto_iff (G' !! B) x e)).
+        exact Hmap.
+      + unfold ChorEnv.EmptyExcept in *.
+        intros B HB.
+        unfold Var.Map.Empty, Var.Map.Raw.Empty in *.
+        intros x e Hmap.
+        apply (H0 B HB x e).
+        apply (proj2
+          (Var.Map.Properties.F.find_mapsto_iff (D !! B) x e)).
+        rewrite (HD B x).
+        apply (proj1
+          (Var.Map.Properties.F.find_mapsto_iff (D' !! B) x e)).
+        exact Hmap.
+      + eapply BaseProofs.Pattern_WellTyped_context_equal;
+          [exact H1 | apply HG | apply HD].
+    - econstructor.
+      + unfold ChorEnv.Empty, ChorEnv.Equal, Var.Map.Equal in *.
+        intros A x.
+        rewrite <- (HG A x).
+        exact (H A x).
+      + unfold ChorEnv.Empty, ChorEnv.Equal, Var.Map.Equal in *.
+        intros A x.
+        rewrite <- (HD A x).
+        exact (H0 A x).
+    - econstructor.
+      + eapply IHWellTyped1; reflexivity.
+      + eapply IHWellTyped2; reflexivity.
+      + unfold ChorEnv.Partition, Var.Map.Partition,
+          Var.Map.Properties.Partition in *.
+        intros A.
+        specialize (H1 A).
+        destruct H1 as [Hdisj Hmaps].
+        split; [exact Hdisj |].
+        intros x e.
+        split; intro Hmap.
+        * apply (proj1 (Hmaps x e)).
+          apply (proj2
+            (Var.Map.Properties.F.find_mapsto_iff (D !! A) x e)).
+          rewrite (HD A x).
+          apply (proj1
+            (Var.Map.Properties.F.find_mapsto_iff (D' !! A) x e)).
+          exact Hmap.
+        * apply (proj2
+            (Var.Map.Properties.F.find_mapsto_iff (D' !! A) x e)).
+          rewrite <- (HD A x).
+          apply (proj1
+            (Var.Map.Properties.F.find_mapsto_iff (D !! A) x e)).
+          apply (proj2 (Hmaps x e)).
+          exact Hmap.
+      + unfold ChorEnv.Partition, Var.Map.Partition,
+          Var.Map.Properties.Partition in *.
+        intros A.
+        specialize (H2 A).
+        destruct H2 as [Hdisj Hmaps].
+        split; [exact Hdisj |].
+        intros x e.
+        split; intro Hmap.
+        * apply (proj1 (Hmaps x e)).
+          apply (proj2
+            (Var.Map.Properties.F.find_mapsto_iff (G !! A) x e)).
+          rewrite (HG A x).
+          apply (proj1
+            (Var.Map.Properties.F.find_mapsto_iff (G' !! A) x e)).
+          exact Hmap.
+        * apply (proj2
+            (Var.Map.Properties.F.find_mapsto_iff (G' !! A) x e)).
+          rewrite <- (HG A x).
+          apply (proj1
+            (Var.Map.Properties.F.find_mapsto_iff (G !! A) x e)).
+          apply (proj2 (Hmaps x e)).
+          exact Hmap.
+  Qed.
+
+  
   #[global] Instance WellTypedProper : Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> eq ==> eq ==> iff) WellTyped.
   Proof.
     intros ? ? HG ? ? HD ? p ? ? tau ?; subst.
