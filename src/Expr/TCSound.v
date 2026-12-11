@@ -62,3 +62,16 @@ Proof.
     unfold typecheck in H.
     fold typecheck in H. (* nicer way to do this? *)
     destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct Var.Map.find in H.
+      {
+        discriminate.
+      }
+      {
+        eapply WTLetIn.
+        eapply (IHe1 G D D1 (Df l) T T1 (Tf l) (tf l)); auto.
+
+        (* 
+        instantiate (5 := D).
+        instantiate (4 := T).
+        *)

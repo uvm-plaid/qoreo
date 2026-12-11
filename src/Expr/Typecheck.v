@@ -5,6 +5,8 @@ From QuantumLib Require Export Matrix Pad Quantum.
 From Qoreo Require Export Expr.Expr.
 Export Var.Map.Tactics.
 
+Set Primitive Projections.
+
 Structure ltp := { Df : Var.Map.t Typ.t; Tf : Var.Map.t nat; tf : Expr.Typ.t }.
 
 (*
