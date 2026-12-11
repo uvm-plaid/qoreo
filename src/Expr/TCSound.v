@@ -4,6 +4,72 @@ From Qoreo Require Export Expr.Expr.
 From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
 
+Definition mapminus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
+
+Lemma mapminus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (mapminus m m).
+Proof.
+Admitted.
+
+Lemma mapminus_singleton : forall {X} (m : Var.Map.t X) x t,
+    Var.Map.MapsTo x t m -> Var.Map.Singleton x t (mapminus m (Var.Map.remove x m)).
+Proof.
+Admitted.
+
+Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
+    Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
+Proof.
+Admitted.
+
+Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
+    Var.Map.find x m = None -> ~ Var.Map.In x m.
+Proof.
+Admitted.
+
+Lemma soundness : forall e G D D' T T' t,
+    Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
+    Expr.WellTyped G (mapminus D D') (mapminus T T') e t
+.
+Proof.
+  intros e.
+  induction e as [ x | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
+  
+  + intros.
+    unfold typecheck in H.
+    destruct (Var.Map.find (elt:=Typ.t) x G) eqn:HinG.
+    {
+      inversion H; subst.
+      eapply WTCVar.
+      apply mapminus_self.
+      apply mapminus_self.
+      apply some_maps; auto.
+    }
+
+    {
+      destruct (Var.Map.find (elt:=Typ.t) x D) eqn:HinD.
+      inversion H; subst.
+      eapply WTQVar.
+      apply none_nmaps; auto.
+      apply mapminus_singleton; apply some_maps; auto.
+      apply mapminus_self.
+      discriminate.
+    }
+
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H. (* nicer way to do this? *)
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct Var.Map.find in H.
+      {
+        discriminate.
+      }
+      {
+        eapply WTLetIn.
+        specialize (IHe1 G D D1 (Df l) T T1 (Tf l) (tf l)).
+        
+
+        
+
 Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
     Var.Map.Partition m1 m2 m1 -> Var.Map.Empty m2.
 Proof.
@@ -26,7 +92,7 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-Lemma soundness : forall e G D D1 D2 T T1 T2 t,
+Lemma soundness' : forall e G D D1 D2 T T1 T2 t,
     Typecheck.typecheck G D T e =
       Some {| Df := D2; Tf := T2; tf := t |} ->
     Var.Map.Partition D D1 D2 ->
@@ -69,7 +135,7 @@ Proof.
       }
       {
         eapply WTLetIn.
-        eapply (IHe1 G D D1 (Df l) T T1 (Tf l) (tf l)); auto.
+        specialize (IHe1 G D D1 (Df l) T T1 (Tf l) (tf l)).
 
         (* 
         instantiate (5 := D).
