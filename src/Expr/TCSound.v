@@ -26,7 +26,7 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-Lemma soundness : forall G D D1 D2 T T1 T2 e t,
+Lemma soundness : forall e G D D1 D2 T T1 T2 t,
     Typecheck.typecheck G D T e =
       Some {| Df := D2; Tf := T2; tf := t |} ->
     Var.Map.Partition D D1 D2 ->
@@ -34,13 +34,12 @@ Lemma soundness : forall G D D1 D2 T T1 T2 e t,
     Expr.WellTyped G D1 T1 e t
 .
 Proof.
-  (* intros G D D1 D2 T T1 T2 e t.
-     generalize dependent e.  *) (* needed for case analysis (?) *)
-  intros.
-  unfold typecheck in H.
-  induction e.
+  intros e.
+  induction e as [ x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
   
-  + destruct (Var.Map.find (elt:=Typ.t) t0 G) eqn:HinG.
+  + intros.
+    unfold typecheck in H.
+    destruct (Var.Map.find (elt:=Typ.t) x G) eqn:HinG.
     {
       inversion H; subst.
       eapply WTCVar.
@@ -50,7 +49,7 @@ Proof.
     }
 
     {
-      destruct (Var.Map.find (elt:=Typ.t) t0 D) eqn:HinD.
+      destruct (Var.Map.find (elt:=Typ.t) x D) eqn:HinD.
       inversion H; subst.
       eapply WTQVar.
       apply none_nmaps; auto.
@@ -59,8 +58,7 @@ Proof.
       discriminate.
     }
 
-  + fold typecheck in H.
-    fold typecheck in IHe1.
-    fold typecheck in IHe2.
-    
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H. (* nicer way to do this? *)
     destruct (typecheck G D T e1) eqn:He1TC.
