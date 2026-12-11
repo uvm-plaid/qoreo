@@ -34,8 +34,8 @@ Lemma soundness : forall G D D1 D2 T T1 T2 e t,
     Expr.WellTyped G D1 T1 e t
 .
 Proof.
-  (* intros G D D1 D2 T T1 T2 e t. *)
-  (* generalize dependent e. *) (* needed for case analysis (?) *)
+  (* intros G D D1 D2 T T1 T2 e t.
+     generalize dependent e.  *) (* needed for case analysis (?) *)
   intros.
   unfold typecheck in H.
   induction e.
@@ -59,4 +59,8 @@ Proof.
       discriminate.
     }
 
+  + fold typecheck in H.
+    fold typecheck in IHe1.
+    fold typecheck in IHe2.
     
+    destruct (typecheck G D T e1) eqn:He1TC.
