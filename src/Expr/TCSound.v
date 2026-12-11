@@ -9,8 +9,13 @@ Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
 Proof.
 Admitted.
 
-Lemma findsome_mapsto : forall {X} (m : Var.Map.t X) x t,
+Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
+Proof.
+Admitted.
+
+Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
+    Var.Map.find x m = None -> ~ Var.Map.In x m.
 Proof.
 Admitted.
 
@@ -34,10 +39,11 @@ Proof.
       eapply WTCVar.
       apply (partition_ident D2 D1 H0).      
       apply (partition_ident T2 T1 H1).
-      apply findsome_mapsto; auto.
+      apply some_maps; auto.
     }
 
     {
       destruct (Var.Map.find (elt:=Typ.t) t0 D) eqn:HinD.
       inversion H; subst.
       eapply WTQVar.
+      apply none_nmaps; auto.
