@@ -9,6 +9,13 @@ Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
 Proof.
 Admitted.
 
+Lemma partition_sing : forall {X} (m1 m2 : Var.Map.t X) x t,
+    Var.Map.Partition m1 m2 (Var.Map.remove x m1) ->
+    Var.Map.find x m1 = Some t ->
+    Var.Map.Singleton x t m2.
+Proof.
+Admitted.
+
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
 Proof.
@@ -47,3 +54,9 @@ Proof.
       inversion H; subst.
       eapply WTQVar.
       apply none_nmaps; auto.
+      apply (partition_sing D); auto.
+      apply (partition_ident T2); auto.
+      discriminate.
+    }
+
+    
