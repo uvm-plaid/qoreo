@@ -35,7 +35,7 @@ Lemma soundness : forall e G D D1 D2 T T1 T2 t,
 .
 Proof.
   intros e.
-  induction e as [ x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
+  induction e as [ x | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
   
   + intros.
     unfold typecheck in H.
