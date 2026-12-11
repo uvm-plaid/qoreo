@@ -12,7 +12,7 @@ Structure ltp := { Df : Var.Map.t Typ.t; Tf : Var.Map.t nat; tf : Expr.Typ.t }.
    - Var.Map.find x (Var.Map.remove x D) = None
    - Var.Map.find q (Var.Map.remove q T) = None
   Correctness (where u+ is disjoint union):
-   Expr.WellTyped G D (T u+ T') e t <=>
+   Expr.WellTyped G D T e t <=>
       Typecheck.typecheck G (D u+ D') (T u+ T') e = Some {| Df := D', Tf := T', tf := t |}
  *)
 Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : option ltp :=
@@ -48,7 +48,7 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
       | (Some {| Df := D1; Tf:= T1; tf := QUBIT |} as sltp1, QUBIT) => sltp1  
       | (Some {| Df := D1; Tf:= T1; tf := Tensor QUBIT QUBIT|} as sltp1,
             Tensor QUBIT QUBIT) => sltp1
-      | _  => None
+       | _  => None
       end
   | Bang e =>
       match typecheck G D T e with
