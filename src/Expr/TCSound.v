@@ -15,6 +15,13 @@ Lemma mapminus_singleton : forall {X} (m : Var.Map.t X) x t,
 Proof.
 Admitted.
 
+Lemma mapminus_add : forall {X} (m1 m2 : Var.Map.t X) x t,
+    ~ Var.Map.In x m2 ->
+    (mapminus (Var.Map.add x t m1) m2) = (Var.Map.add x t (mapminus m1 m2)). (* trouble? *)
+    (* Var.Map.Equal (mapminus (Var.Map.add x t m1) m2) (Var.Map.add x t (mapminus m1 m2)). *) 
+Proof.
+Admitted.
+
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
 Proof.
@@ -65,11 +72,46 @@ Proof.
       }
       {
         eapply WTLetIn.
-        specialize (IHe1 G D D1 (Df l) T T1 (Tf l) (tf l)).
+        {
+          specialize (IHe1 G D (Df l) T (Tf l) (tf l) He1TC).
+          eapply IHe1.
+        }
+        {
+          destruct (typecheck
+                      (Var.Map.remove x G)
+                      (Var.Map.add x (tf l) (Df l))
+                      (Tf l)
+                      e2
+                   ) eqn:He2TC.
+          {
+            specialize (IHe2
+                          (Var.Map.remove x G)
+                          (Var.Map.add x (tf l) (Df l))
+                          (Df l0)
+                          (Tf l)
+                          (Tf l0)
+                          (tf l0)
+                          He2TC
+                       ).
+            destruct (Var.Map.find x (Df l0)) eqn:Hxinl0.
+            {
+              discriminate.
+            }
+            {
+              pose proof (none_nmaps (Df l0) x Hxinl0) as Hnmaps.
+              pose proof (mapminus_add (Df l) (Df l0) x (tf l) Hnmaps) as Hmma.
+              rewrite Hmma in IHe2.
+              inversion H; subst.              
+              eapply IHe2.
+            }
+          }
+          {
+            discriminate.
+          }
+        }
         
-
-        
-
+          
+(* 
 Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
     Var.Map.Partition m1 m2 m1 -> Var.Map.Empty m2.
 Proof.
@@ -141,3 +183,4 @@ Proof.
         instantiate (5 := D).
         instantiate (4 := T).
         *)
+*)
