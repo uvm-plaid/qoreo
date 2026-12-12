@@ -79,7 +79,7 @@ Proof.
     fold typecheck in H. (* nicer way to do this? *)
     destruct (typecheck G D T e1) eqn:He1TC.
     {
-      destruct Var.Map.find in H.
+      destruct (Var.Map.find x (Df l)) eqn:Hxinl.
       {
         discriminate.
       }
