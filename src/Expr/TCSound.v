@@ -39,6 +39,64 @@ Lemma dominus_partition : forall {X} (m1 m2 m3 : Var.Map.t X),
 Proof.
 Admitted.
 
+Lemma soundness : forall e G D D' T T' t,
+    Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
+    Var.Map.Partition D (dominus D D') D' /\
+      Var.Map.Partition T (dominus T T') T' /\
+      Expr.WellTyped G (dominus D D') (dominus T T') e t
+.
+Proof.
+  intros e.
+  induction e as [ x | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
+
+  + intros.
+    unfold typecheck in H.
+    destruct (Var.Map.find (elt:=Typ.t) x G) eqn:HinG.
+    {
+      inversion H; subst.
+      split.
+      {
+        rewrite (Var.Map.Proofs.empty_map_equal (dominus D' D') (dominus_self D')).
+        apply Var.Map.Proofs.partition_empty_l; auto.
+      }
+      split.
+      {
+        rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
+        apply Var.Map.Proofs.partition_empty_l; auto.
+      }
+      {
+        eapply WTCVar.
+        apply dominus_self.
+        apply dominus_self.
+        apply some_maps; auto.
+      }
+    }
+    {
+      destruct (Var.Map.find (elt:=Typ.t) x D) eqn:HinD.
+      {
+        inversion H; subst.
+        split.
+        {
+          admit.
+        }
+        split.
+        {
+          rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
+          apply Var.Map.Proofs.partition_empty_l; auto.
+        }
+        {
+          eapply WTQVar.
+          apply none_nmaps; auto.
+          apply dominus_singleton; apply some_maps; auto.
+          apply dominus_self.
+        }
+      }
+      { discriminate. }
+    }
+
+  +
+        
+(*
 Lemma tc_partition : forall e G D D' T T' t,
     Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
     Var.Map.Partition D D' (dominus D D') /\ Var.Map.Partition T T' (dominus T T').
@@ -133,6 +191,7 @@ Proof.
             inversion H; subst; simpl; simpl in He2TCpart.
             destruct He1TCpart as [ He1TCpartD He1TCpartT ].
             destruct He2TCpart as [ He2TCpartD He2TCpartT ].
+*)
             
 (* 
 Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
