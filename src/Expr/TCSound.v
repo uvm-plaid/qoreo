@@ -84,18 +84,23 @@ Proof.
         discriminate.
       }
       {
-        eapply WTLetIn.
-        {
-          specialize (IHe1 G D (Df l) T (Tf l) (tf l) He1TC).
-          eapply IHe1.
-        }
-        {
-          destruct (typecheck
+        destruct (typecheck
                       (Var.Map.remove x G)
                       (Var.Map.add x (tf l) (Df l))
                       (Tf l)
                       e2
-                   ) eqn:He2TC.
+                 ) eqn:He2TC.
+        {
+          destruct (Var.Map.find x (Df l0)) eqn:Hxinl0.
+          {
+            discriminate.
+          }
+          
+          eapply WTLetIn.
+          {
+            specialize (IHe1 G D (Df l) T (Tf l) (tf l) He1TC).
+            eapply IHe1.
+          }
           {
             specialize (IHe2
                           (Var.Map.remove x G)
@@ -106,10 +111,6 @@ Proof.
                           (tf l0)
                           He2TC
                        ).
-            destruct (Var.Map.find x (Df l0)) eqn:Hxinl0.
-            {
-              discriminate.
-            }
             {
               pose proof (none_nmaps (Df l0) x Hxinl0) as Hnmaps.
               pose proof (dominus_add (Df l) (Df l0) x (tf l) Hnmaps) as Hmma.
@@ -119,9 +120,7 @@ Proof.
             }
           }
           {
-            discriminate.
-          }
-        }
+            
         
           
 (* 
