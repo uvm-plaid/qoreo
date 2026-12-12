@@ -4,21 +4,21 @@ From Qoreo Require Export Expr.Expr.
 From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
 
-Definition mapminus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
+Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
 
-Lemma mapminus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (mapminus m m).
+Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
 Admitted.
 
-Lemma mapminus_singleton : forall {X} (m : Var.Map.t X) x t,
-    Var.Map.MapsTo x t m -> Var.Map.Singleton x t (mapminus m (Var.Map.remove x m)).
+Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
+    Var.Map.MapsTo x t m -> Var.Map.Singleton x t (dominus m (Var.Map.remove x m)).
 Proof.
 Admitted.
 
-Lemma mapminus_add : forall {X} (m1 m2 : Var.Map.t X) x t,
+Lemma dominus_add : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
-    (mapminus (Var.Map.add x t m1) m2) = (Var.Map.add x t (mapminus m1 m2)). (* trouble? *)
-    (* Var.Map.Equal (mapminus (Var.Map.add x t m1) m2) (Var.Map.add x t (mapminus m1 m2)). *) 
+    (dominus (Var.Map.add x t m1) m2) = (Var.Map.add x t (dominus m1 m2)). (* trouble? *)
+    (* Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). *) 
 Proof.
 Admitted.
 
@@ -32,9 +32,22 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
+Lemma dominus_partition : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Var.Map.Partition m1 m3 (dominus m1 m3) ->
+    Var.Map.Partition m3 m2 (dominus m3 m2) ->
+    Var.Map.Partition (dominus m1 m2) (dominus m1 m3) (dominus m3 m2).
+Proof.
+Admitted.
+
+Lemma tc_partition : forall e G D D' T T' t,
+    Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
+    Var.Map.Partition D D' (dominus D D') /\ Var.Map.Partition T T' (dominus T T').
+Proof.
+Admitted.
+
 Lemma soundness : forall e G D D' T T' t,
     Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
-    Expr.WellTyped G (mapminus D D') (mapminus T T') e t
+    Expr.WellTyped G (dominus D D') (dominus T T') e t
 .
 Proof.
   intros e.
@@ -46,8 +59,8 @@ Proof.
     {
       inversion H; subst.
       eapply WTCVar.
-      apply mapminus_self.
-      apply mapminus_self.
+      apply dominus_self.
+      apply dominus_self.
       apply some_maps; auto.
     }
 
@@ -56,8 +69,8 @@ Proof.
       inversion H; subst.
       eapply WTQVar.
       apply none_nmaps; auto.
-      apply mapminus_singleton; apply some_maps; auto.
-      apply mapminus_self.
+      apply dominus_singleton; apply some_maps; auto.
+      apply dominus_self.
       discriminate.
     }
 
@@ -99,7 +112,7 @@ Proof.
             }
             {
               pose proof (none_nmaps (Df l0) x Hxinl0) as Hnmaps.
-              pose proof (mapminus_add (Df l) (Df l0) x (tf l) Hnmaps) as Hmma.
+              pose proof (dominus_add (Df l) (Df l0) x (tf l) Hnmaps) as Hmma.
               rewrite Hmma in IHe2.
               inversion H; subst.              
               eapply IHe2.
