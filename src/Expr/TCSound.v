@@ -120,9 +120,18 @@ Proof.
             }
           }
           {
+            pose proof (tc_partition e1 G D (Df l) T (Tf l) (tf l) He1TC) as He1TCpart. 
+            pose proof (tc_partition e2
+                          (Var.Map.remove (elt:=Typ.t) x G)
+                          (Var.Map.add x (tf l) (Df l))
+                          (Df l0)
+                          (Tf l)
+                          (Tf l0)
+                          (tf l0)
+                          He2TC
+              ) as He2TCpart. 
+            inversion H; subst; simpl; simpl in He2TCpart.
             
-        
-          
 (* 
 Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
     Var.Map.Partition m1 m2 m1 -> Var.Map.Empty m2.
