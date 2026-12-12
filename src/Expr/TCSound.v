@@ -31,9 +31,16 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-Lemma dominus_partition : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Var.Map.Partition m1 m3 (dominus m1 m3) ->
-    Var.Map.Partition m3 m2 (dominus m3 m2) ->
+Lemma dominus_partition1 : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Var.Map.Partition m1 (dominus m1 m2) m2 ->
+    Var.Map.Partition m2 (dominus m2 m3) m3 ->
+    Var.Map.Partition m1 (dominus m1 m3) m3.
+Proof.
+Admitted.
+
+Lemma dominus_partition2 : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Var.Map.Partition m1 (dominus m1 m3) m3 ->
+    Var.Map.Partition m3 (dominus m3 m2) m2 ->
     Var.Map.Partition (dominus m1 m2) (dominus m1 m3) (dominus m3 m2).
 Proof.
 Admitted.
@@ -133,7 +140,7 @@ Proof.
             }
             split.
             {
-              admit.
+              apply (dominus_partition1 T (Tf l)); auto.
             }
             {
               eapply WTLetIn.
