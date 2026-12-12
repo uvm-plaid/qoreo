@@ -1,6 +1,6 @@
 From Stdlib Require Export FSets.FMapList FSets.FSetList FSets.FMapFacts OrderedType OrderedTypeEx.
 From QuantumLib Require Export Matrix Pad Quantum.
-From Qoreo Require Export Expr.Expr.
+From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
 
@@ -17,8 +17,7 @@ Admitted.
 
 Lemma dominus_add : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
-    (dominus (Var.Map.add x t m1) m2) = (Var.Map.add x t (dominus m1 m2)). (* trouble? *)
-    (* Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). *) 
+    Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). 
 Proof.
 Admitted.
 
@@ -94,8 +93,59 @@ Proof.
       { discriminate. }
     }
 
-  +
-        
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H. (* question: nicer way to do this? *)
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct (Var.Map.find x (Df l)) eqn:Hxinl.
+      {
+        discriminate.
+      }
+      {
+        destruct (typecheck
+                      (Var.Map.remove x G)
+                      (Var.Map.add x (tf l) (Df l))
+                      (Tf l)
+                      e2
+                 ) eqn:He2TC.
+        {
+          destruct (Var.Map.find x (Df l0)) eqn:Hxinl0.
+          {
+            discriminate.
+          }
+          {
+            destruct (IHe1 G D (Df l) T (Tf l) (tf l) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+            destruct (IHe2
+                          (Var.Map.remove x G)
+                          (Var.Map.add x (tf l) (Df l))
+                          (Df l0)
+                          (Tf l)
+                          (Tf l0)
+                          (tf l0)
+                          He2TC
+                     ) as [ IHe2D [IHe2T IHe2WT] ].
+            
+            inversion H; subst; simpl in *.
+            split.
+            {
+              admit.
+            }
+            split.
+            {
+              admit.
+            }
+            {
+              eapply WTLetIn.
+              {
+                eapply IHe1WT.
+              }
+              {
+                pose proof (none_nmaps D' x Hxinl0) as Hnmaps.
+                pose proof (dominus_add (Df l) D' x (tf l) Hnmaps) as Hmma.
+                rewrite Hmma in IHe2WT.
+                eapply IHe2WT.
+              }
 (*
 Lemma tc_partition : forall e G D D' T T' t,
     Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
