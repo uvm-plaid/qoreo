@@ -131,6 +131,8 @@ Proof.
                           He2TC
               ) as He2TCpart. 
             inversion H; subst; simpl; simpl in He2TCpart.
+            destruct He1TCpart as [ He1TCpartD He1TCpartT ].
+            destruct He2TCpart as [ He2TCpartD He2TCpartT ].
             
 (* 
 Lemma partition_ident : forall {X} (m1 m2 : Var.Map.t X),
