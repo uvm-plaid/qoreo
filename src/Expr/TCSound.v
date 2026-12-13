@@ -98,7 +98,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | q | ? | ? | ? | ? | ? ].
+  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | q | ? | U | x | f x t1 t2| ? ].
 
   (* Case Var *)
   + intros.
@@ -255,6 +255,7 @@ Proof.
       destruct l as [Dl Tl tl] eqn:Hl.
       destruct tl eqn:Htl.
 
+      (* question: way to repeat tactic? *)
       discriminate.
       discriminate.
       discriminate.
@@ -581,3 +582,122 @@ Proof.
       apply some_maps; eauto.
 
       discriminate.
+
+    (* Case New *)
+    + intros.
+      unfold typecheck in H.
+      fold typecheck in H.
+      destruct (typecheck G D T e) eqn:HeTC.
+      {
+        destruct l as [Dl Tl tl] eqn:Hl.
+        destruct tl eqn:Htl.
+
+        {
+          inversion H; subst; simpl.
+
+          destruct (IHe G D D' T T' BIT HeTC) as [ IHeD [IHeT IHeWT] ].
+
+          split.
+          auto.
+          split.
+          auto.
+
+          apply WTNew.
+          auto.
+        }
+
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+      }
+      discriminate.
+
+    (* Case Unitary *)
+    + intros.
+      unfold typecheck in H.
+      fold typecheck in H.
+      destruct (typecheck G D T e) eqn:HeTC.
+      {
+        destruct l as [Dl Tl tl] eqn:Hl.
+        destruct tl eqn:Htl.
+        { discriminate. }
+
+        destruct (type_of_unitary U) eqn:HU.
+          
+        discriminate.
+        
+        {
+          inversion H; subst; simpl.
+          destruct (IHe G D D' T T' QUBIT HeTC) as [ IHeD [IHeT IHeWT] ].
+          split.
+          auto.
+          split.
+          auto.
+          
+          eapply WTUnitary.
+          auto.
+          auto.
+        }
+        
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+
+        destruct t0_1.
+        discriminate.
+
+        destruct t0_2.
+        discriminate.
+
+        destruct (type_of_unitary U) eqn:HU.
+        discriminate.
+        discriminate.
+        discriminate.
+
+        destruct t0_1.
+        discriminate.
+
+        destruct t0_2.
+        discriminate.
+
+        inversion H; subst; simpl.
+        destruct (IHe G D D' T T' (Tensor QUBIT QUBIT) HeTC) as [ IHeD [IHeT IHeWT] ].
+
+        split.
+        auto.
+        split.
+        auto.
+
+        eapply WTUnitary.
+        auto.
+        auto.
+
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+        discriminate.
+      }
+      discriminate.
+        
+          
+          
