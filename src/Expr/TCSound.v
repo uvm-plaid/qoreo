@@ -306,3 +306,17 @@ Proof.
     unfold typecheck in H.
     fold typecheck in H.
     
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct l as [Dl Tl tl] eqn:Hl.
+      destruct tl eqn:Htl.
+      {
+        destruct (typecheck G Dl Tl e2) eqn:He2TC.
+        {
+          destruct (typecheck G Dl Tl e3) eqn:He3TC.
+          {
+            destruct (Map.domain_eqb (Df l0) (Df l1) &&
+                        Map.domain_eqb (Tf l0) (Tf l1) &&
+                        eqb (tf l0) (tf l1)) eqn:IfCheck.
+            {
+              
