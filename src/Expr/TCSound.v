@@ -426,4 +426,28 @@ Proof.
   + intros.
     unfold typecheck in H.
     fold typecheck in H.
+
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct (typecheck G (Df l) (Tf l) e2) eqn:He2TC.
+      {
+        inversion H; subst; simpl in *.
+        destruct (IHe1 G D (Df l) T (Tf l) (tf l) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+        destruct (IHe2 G (Df l) (Df l0) (Tf l) (Tf l0) (tf l0) He2TC) as [ IHe2D [IHe2T IHe2WT] ].
+        
+        split.
+        apply (submap_trans (Df l0) (Df l) D); auto.
+        split.
+        apply (submap_trans (Tf l0) (Tf l) T); auto.
+        
+        eapply WTPair.
+        eauto.
+        eauto.
+        apply submap_dominus; auto.
+        apply submap_dominus; auto.
+      }
+      discriminate.
+    }
+    discriminate.
+
     
