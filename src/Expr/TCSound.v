@@ -238,14 +238,47 @@ Proof.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       (* question: nicer way to do this field deconstruction? *)
-      destruct l as [D0 T0 t0] eqn:Hl.
-      destruct t0 eqn:Ht0.
+      destruct l as [Dl Tl tl] eqn:Hl.
+      destruct tl eqn:Htl.
+
       discriminate.
       discriminate.
       discriminate.
       discriminate.
       discriminate.
-      
-      
-    
-          
+
+      destruct Map.find eqn:HxDl.
+      { discriminate. }
+      {
+        destruct (IHe1 G D Dl T Tl (BANG t0) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+        destruct (IHe2 (Var.Map.add x t0 G) Dl D' Tl T' t H) as [ IHe2D [IHe2T IHe2WT] ].
+        split.
+        {
+          apply (submap_trans D' Dl D); auto.
+        }
+        split.
+        {
+          apply (submap_trans T' Tl T); auto.
+        }
+        {
+          eapply WTLetBang.
+          {
+            eauto.
+          }
+          {
+            eauto.
+          }
+          {
+            apply submap_dominus; auto.
+          }
+          {
+            apply submap_dominus; auto.
+          }
+          {
+            apply dominus_nin; auto.
+            apply none_nmaps; auto.
+          }
+        }
+      }
+    }
+    { discriminate. }
