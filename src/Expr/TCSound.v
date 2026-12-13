@@ -19,7 +19,7 @@ Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
 Admitted.
 
-Lemma submap_self : forall {X} (m : Var.Map.t X), submap m m.
+Lemma submap_refl : forall {X} (m : Var.Map.t X), submap m m.
 Proof.
   intros.
   unfold submap.
@@ -107,9 +107,9 @@ Proof.
     {
       inversion H; subst.
       split.
-      { apply submap_self. }
+      { apply submap_refl. }
       split.
-      { apply submap_self. }
+      { apply submap_refl. }
       {
         eapply WTCVar.
         apply dominus_self.
@@ -126,7 +126,7 @@ Proof.
           apply submap_remove; auto.
         }
         split.
-        { apply submap_self. }
+        { apply submap_refl. }
         {
           eapply WTQVar.
           apply none_nmaps; auto.
@@ -224,11 +224,11 @@ Proof.
       inversion H; subst; simpl in *.
       split.
       {
-        apply submap_self; auto.
+        apply submap_refl; auto.
       }
       split.
       {
-        apply submap_self; auto.        
+        apply submap_refl; auto.        
       }
       {
         eapply WTBang.
@@ -302,9 +302,9 @@ Proof.
     unfold typecheck in H.
     inversion H; subst.
     split.
-    apply submap_self; auto.
+    apply submap_refl; auto.
     split.
-    apply submap_self; auto.
+    apply submap_refl; auto.
     
     apply WTBit.
     apply dominus_self; auto.
@@ -389,9 +389,9 @@ Proof.
     unfold typecheck in H.
     inversion H; subst.
     split.
-    apply submap_self; auto.
+    apply submap_refl; auto.
     split.
-    apply submap_self; auto.
+    apply submap_refl; auto.
 
     apply WTUnit.
     apply dominus_self; auto.
