@@ -433,5 +433,7 @@ Proof.
     discriminate.
 
   (* Case Pair *)
-  + 
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
     
