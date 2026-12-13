@@ -6,8 +6,18 @@ Export Var.Map.Tactics.
 
 Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
 
+Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m1 m2) m2.
+
 Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
+Admitted.
+
+Lemma submap_self : forall {X} (m : Var.Map.t X), submap m m.
+Proof.
+  intros.
+  unfold submap.
+  rewrite (Var.Map.Proofs.empty_map_equal (dominus m m) (dominus_self m)).
+  apply Var.Map.Proofs.partition_empty_l; auto.
 Admitted.
 
 Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
@@ -55,6 +65,7 @@ Admitted.
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
 Proof.
+  intros.
 Admitted.
 
 Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
@@ -193,11 +204,26 @@ Proof.
     { discriminate. }
 
   (* Case Bang *)
-  + 
-
-
-
-
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
+    destruct (typecheck G D T e) eqn:HeTC.
+    {
+      destruct (Var.Map.domain_eqb (Df l) D && Var.Map.domain_eqb (Tf l) T) eqn:Hdomeq.
+      inversion H; subst; simpl in *.
+      split.
+      {
+        rewrite (Var.Map.Proofs.empty_map_equal (dominus D' D') (dominus_self D')).
+        apply Var.Map.Proofs.partition_empty_l; auto.
+      }
+      split.
+      {
+        rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
+        apply Var.Map.Proofs.partition_empty_l; auto.
+      }
+      {
+        eapply WTBang.
+        destruct (IHe G D' (Df l) T' (Tf l) (tf l) HeTC)  as [ IHeD [IHeT IHeWT] ].
     
 (*
 Lemma tc_partition : forall e G D D' T T' t,
