@@ -38,16 +38,6 @@ Lemma dominus_nin : forall {X} (m1 m2 : Var.Map.t X) x,
 Proof.
 Admitted.  
 
-Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
-    Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
-Proof.
-Admitted.
-
-Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
-    Var.Map.find x m = None -> ~ Var.Map.In x m.
-Proof.
-Admitted.
-
 Lemma dominus_partition1 : forall {X} (m1 m2 m3 : Var.Map.t X),
     Var.Map.Partition m1 (dominus m1 m2) m2 ->
     Var.Map.Partition m2 (dominus m2 m3) m3 ->
@@ -59,6 +49,16 @@ Lemma dominus_partition2 : forall {X} (m1 m2 m3 : Var.Map.t X),
     Var.Map.Partition m1 (dominus m1 m2) m2 ->
     Var.Map.Partition m2 (dominus m2 m3) m3 ->
     Var.Map.Partition (dominus m1 m3) (dominus m1 m2) (dominus m2 m3).
+Proof.
+Admitted.
+
+Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
+    Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
+Proof.
+Admitted.
+
+Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
+    Var.Map.find x m = None -> ~ Var.Map.In x m.
 Proof.
 Admitted.
 
