@@ -398,4 +398,40 @@ Proof.
     apply dominus_self; auto.
 
   (* Case LetUnit *)
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      (* question: nicer way to do this field deconstruction? *)
+      destruct l as [Dl Tl tl] eqn:Hl.
+      destruct tl eqn:Htl.
+
+      discriminate.
+      discriminate.
+
+      {
+        destruct (IHe1 G D Dl T Tl Typ.Unit He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+        destruct (IHe2 G Dl D' Tl T' t H) as [ IHe2D [IHe2T IHe2WT] ].
+        split.
+        apply (submap_trans D' Dl D); auto.
+        split.
+        apply (submap_trans T' Tl T); auto.
+        {
+          eapply WTLetUnit.
+          eauto.
+          eauto.
+          apply submap_dominus; auto.
+          apply submap_dominus; auto.
+        }
+      }
+
+      discriminate.
+      discriminate.
+      discriminate.
+    }
+    discriminate.
+
+  (* Case Pair *)
   + 
+    
