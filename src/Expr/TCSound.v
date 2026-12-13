@@ -235,4 +235,17 @@ Proof.
   + intros.
     unfold typecheck in H.
     fold typecheck in H.
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      (* question: nicer way to do this field deconstruction? *)
+      destruct l as [D0 T0 t0] eqn:Hl.
+      destruct t0 eqn:Ht0.
+      discriminate.
+      discriminate.
+      discriminate.
+      discriminate.
+      discriminate.
+      
+      
+    
           
