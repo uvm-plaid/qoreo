@@ -98,7 +98,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
+  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | ? | ? | ? | ? | ? | ? ].
 
   (* Case Var *)
   + intros.
@@ -450,4 +450,34 @@ Proof.
     }
     discriminate.
 
-    
+  (* Case LetPair *)
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
+    destruct (typecheck G D T e1) eqn:He1TC.
+    {
+      destruct (FSet.MF.eq_dec x y) eqn:Hxeqy.
+      { discriminate. }
+      {
+        destruct l as [Dl Tl tl] eqn:Hl.
+        destruct tl eqn:Htl.
+
+        discriminate.
+        discriminate.
+        discriminate.
+
+        {
+          destruct (Map.find x Dl) eqn:HxinDl.
+          discriminate.
+          destruct (Map.find y Dl) eqn:HyinDl.
+          discriminate.
+          destruct (typecheck
+                      (Map.remove x (Map.remove y G))
+                      (Map.add x t0_1 (Map.add y t0_2 Dl))
+                      Tl e2) eqn: HTCe2.
+          destruct (Map.find x (Df l0)) eqn:HxinDl0.
+          discriminate.
+          destruct (Map.find y (Df l0)) eqn:HyinDl0.
+          discriminate.
+
+          
