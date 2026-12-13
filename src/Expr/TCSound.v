@@ -60,8 +60,15 @@ Admitted.
 
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
     submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
-  (* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
-                                dominus_add_comm but not here? *)                                
+(* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
+                              dominus_add_comm but not here? *)            
+Proof.                          
+Admitted.
+
+Lemma submap_both_dom_eq : forall {X} (m1 m2 m3: Var.Map.t X),
+    submap m1 m3 -> submap m2 m3 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
+(* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
+                              dominus_add_comm but not here? *)                   
 Proof.                          
 Admitted.
 
@@ -73,6 +80,14 @@ Admitted.
 
 Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
     Var.Map.find x m = None -> ~ Var.Map.In x m.
+Proof.
+Admitted.
+
+(*
+  question: I think a reflection lemma is needed for type equality,
+  see, e.g., the If case. *)
+Lemma typ_eqb_eq : forall t1 t2,
+    Expr.Typ.eqb t1 t2 = true -> t1 = t2.
 Proof.
 Admitted.
 
@@ -288,18 +303,13 @@ Proof.
     unfold typecheck in H.
     inversion H; subst.
     split.
-    {
-      apply submap_self; auto.
-    }
+    apply submap_self; auto.
     split.
-    {
-      apply submap_self; auto.
-    }
-    {
-      apply WTBit.
-      apply dominus_self; auto.
-      apply dominus_self; auto.
-    }
+    apply submap_self; auto.
+    
+    apply WTBit.
+    apply dominus_self; auto.
+    apply dominus_self; auto.
 
   (* Case If *)
   + intros.
@@ -317,6 +327,76 @@ Proof.
           {
             destruct (Map.domain_eqb (Df l0) (Df l1) &&
                         Map.domain_eqb (Tf l0) (Tf l1) &&
-                        eqb (tf l0) (tf l1)) eqn:IfCheck.
+                        eqb (tf l0) (tf l1)) eqn:HIfCheck.
             {
+              inversion H; subst; simpl in *.
+              destruct (IHe1 G D Dl T Tl BIT He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+              destruct (IHe2 G Dl D' Tl T' t He2TC) as [ IHe2D [IHe2T IHe2WT] ].
+              destruct (IHe3 G Dl (Df l1) Tl (Tf l1) (tf l1) He3TC) as [ IHe3D [IHe3T IHe3WT] ].
+              apply Bool.andb_true_iff in HIfCheck.
+              destruct HIfCheck as [ Htmp Hisbit ].
+              apply Bool.andb_true_iff in Htmp.
+              destruct Htmp as [ HDdom HTdom ].
+
+              (* question: both the following use = *)
+              rewrite <- (submap_both_dom_eq D' (Df l1) Dl IHe2D IHe3D HDdom) in *. 
+              rewrite <- (submap_both_dom_eq T' (Tf l1) Tl IHe2T IHe3T HTdom) in *.
+              (* question: the following uses hacked type equality *)
+              rewrite <- (typ_eqb_eq t (tf l1) Hisbit) in *.
               
+              split.
+              {
+                apply (submap_trans D' Dl D); auto.
+              }
+              split.
+              {
+                apply (submap_trans T' Tl T); auto.
+              }
+              {
+                eapply WTIf.
+                {
+                  eauto.
+                }
+                {
+                  eauto.
+                }
+                {
+                  eauto.
+                }
+                {
+                  apply (submap_dominus D' Dl D); auto.
+                }
+                {
+                  apply (submap_dominus T' Tl T); auto.
+                }
+              }
+            }
+            { discriminate. }
+          }
+          { discriminate. }
+        }
+        { discriminate. }
+      }
+      discriminate.
+      discriminate.
+      discriminate.
+      discriminate.
+      discriminate.
+    }
+    { discriminate. }
+
+  (* Case Unit *)
+  + intros.
+    unfold typecheck in H.
+    inversion H; subst.
+    split.
+    apply submap_self; auto.
+    split.
+    apply submap_self; auto.
+
+    apply WTUnit.
+    apply dominus_self; auto.
+    apply dominus_self; auto.
+
+  (* Case LetUnit *)
+  + 
