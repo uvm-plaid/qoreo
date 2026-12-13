@@ -474,10 +474,27 @@ Proof.
           destruct (typecheck
                       (Map.remove x (Map.remove y G))
                       (Map.add x t0_1 (Map.add y t0_2 Dl))
-                      Tl e2) eqn: HTCe2.
+                      Tl e2) eqn: He2TC.
           destruct (Map.find x (Df l0)) eqn:HxinDl0.
           discriminate.
           destruct (Map.find y (Df l0)) eqn:HyinDl0.
           discriminate.
+
+          inversion H; subst; simpl in *.
+          
+          destruct (IHe1 G D Dl T Tl (Tensor t0_1 t0_2) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+          destruct (IHe2
+                      (Map.remove x (Map.remove y G))
+                      (Map.add x t0_1 (Map.add y t0_2 Dl))
+                      D' Tl T' t He2TC
+                   ) as [ IHe2D [IHe2T IHe2WT] ].
+
+          split.
+          apply (submap_trans D' Dl D 
+                   (submap_add D' Dl y t0_2 (none_nmaps D' y HyinDl0)
+                      (submap_add D' (Map.add y t0_2 Dl) x t0_1
+                         (none_nmaps D' x HxinDl0) IHe2D))); auto.
+          split.
+          apply (submap_trans T' Tl T); auto.
 
           
