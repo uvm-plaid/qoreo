@@ -489,12 +489,27 @@ Proof.
                       D' Tl T' t He2TC
                    ) as [ IHe2D [IHe2T IHe2WT] ].
 
+          pose proof (submap_add D' Dl y t0_2 (none_nmaps D' y HyinDl0)
+                        (submap_add D' (Map.add y t0_2 Dl) x t0_1
+                           (none_nmaps D' x HxinDl0) IHe2D)) as HD'submapDl.
+          
           split.
-          apply (submap_trans D' Dl D 
-                   (submap_add D' Dl y t0_2 (none_nmaps D' y HyinDl0)
-                      (submap_add D' (Map.add y t0_2 Dl) x t0_1
-                         (none_nmaps D' x HxinDl0) IHe2D))); auto.
+          apply (submap_trans D' Dl D  HD'submapDl); auto. 
+        
           split.
           apply (submap_trans T' Tl T); auto.
 
+          eapply WTLetPair.
+          eauto.
+
+          {
+            rewrite (dominus_add_comm
+                       (Map.add y t0_2 Dl) D' x t0_1 (none_nmaps D' x HxinDl0)) in IHe2WT.
+            rewrite (dominus_add_comm Dl D' y t0_2 (none_nmaps D' y HyinDl0)) in IHe2WT.
+            eauto.
+          }
+
+          
+          
+          
           
