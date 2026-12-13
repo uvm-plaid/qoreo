@@ -302,4 +302,7 @@ Proof.
     }
 
   (* Case If *)
-  + 
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
+    
