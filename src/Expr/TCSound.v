@@ -282,3 +282,24 @@ Proof.
       }
     }
     { discriminate. }
+
+  (* Case Bit *)
+  + intros.
+    unfold typecheck in H.
+    inversion H; subst.
+    split.
+    {
+      apply submap_self; auto.
+    }
+    split.
+    {
+      apply submap_self; auto.
+    }
+    {
+      apply WTBit.
+      apply dominus_self; auto.
+      apply dominus_self; auto.
+    }
+
+  (* Case If *)
+  + 
