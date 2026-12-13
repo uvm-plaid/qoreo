@@ -224,11 +224,11 @@ Proof.
       inversion H; subst; simpl in *.
       split.
       {
-        apply submap_refl; auto.
+        apply submap_refl.
       }
       split.
       {
-        apply submap_refl; auto.        
+        apply submap_refl.        
       }
       {
         eapply WTBang.
@@ -238,8 +238,8 @@ Proof.
           rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. (* question: see submap_dom_eq *)
           auto.
         }
-        { apply dominus_self; auto. }
-        { apply dominus_self; auto. }
+        { apply dominus_self. }
+        { apply dominus_self. }
       }
       { discriminate. }
     }
@@ -302,13 +302,13 @@ Proof.
     unfold typecheck in H.
     inversion H; subst.
     split.
-    apply submap_refl; auto.
+    apply submap_refl.
     split.
-    apply submap_refl; auto.
+    apply submap_refl.
     
     apply WTBit.
-    apply dominus_self; auto.
-    apply dominus_self; auto.
+    apply dominus_self.
+    apply dominus_self.
 
   (* Case If *)
   + intros.
@@ -379,13 +379,13 @@ Proof.
     unfold typecheck in H.
     inversion H; subst.
     split.
-    apply submap_refl; auto.
+    apply submap_refl.
     split.
-    apply submap_refl; auto.
+    apply submap_refl.
 
     apply WTUnit.
-    apply dominus_self; auto.
-    apply dominus_self; auto.
+    apply dominus_self.
+    apply dominus_self.
 
   (* Case LetUnit *)
   + intros.
@@ -564,5 +564,20 @@ Proof.
     discriminate.
 
     (* Case Qref *)
-    + 
-    
+    + intros.
+      unfold typecheck in H.
+
+      destruct (Map.find q T) eqn:HqinT.
+      inversion H; subst; simpl.
+
+      split.
+      apply submap_refl.
+      split.
+      apply submap_remove; auto.
+
+      eapply WTQRef.
+      apply dominus_self.
+      apply dominus_singleton; auto.
+      apply some_maps; eauto.
+
+      discriminate.
