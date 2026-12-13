@@ -1,4 +1,5 @@
-From Stdlib Require Export FSets.FMapList FSets.FSetList FSets.FMapFacts OrderedType OrderedTypeEx.
+From Stdlib Require Export
+  FSets.FMapList FSets.FSetList FSets.FMapFacts OrderedType OrderedTypeEx.
 From QuantumLib Require Export Matrix Pad Quantum.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo Require Export Expr.Typecheck.
@@ -7,6 +8,11 @@ Export Var.Map.Tactics.
 Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
 
 Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m1 m2) m2.
+
+Lemma submap_trans : forall {X} (m1 m2 m3 : Var.Map.t X),
+    submap m1 m2 -> submap m2 m3 -> submap m1 m3.
+Proof.
+Admitted.
 
 Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
@@ -18,7 +24,7 @@ Proof.
   unfold submap.
   rewrite (Var.Map.Proofs.empty_map_equal (dominus m m) (dominus_self m)).
   apply Var.Map.Proofs.partition_empty_l; auto.
-Admitted.
+Qed.
 
 Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
     Var.Map.MapsTo x t m -> Var.Map.Singleton x t (dominus m (Var.Map.remove x m)).
@@ -31,15 +37,12 @@ Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
 Proof.
 Admitted.
 
-Lemma dominus_part_remove : forall {X} (m : Var.Map.t X) x,
-    Var.Map.Partition m (dominus m (Var.Map.remove x m)) (Var.Map.remove x m). 
+Lemma submap_remove : forall {X} (m : Var.Map.t X) x, submap (Var.Map.remove x m) m. 
 Proof.
 Admitted.
 
-Lemma dominus_part_add : forall {X} (m1 m2 : Var.Map.t X) x t,
-     ~ Var.Map.In x m2 ->
-     Var.Map.Partition (Var.Map.add x t m1) (dominus (Var.Map.add x t m1) m2) m2 ->
-     Var.Map.Partition m1 (dominus m1 m2) m2.
+Lemma submap_add : forall {X} (m1 m2 : Var.Map.t X) x t,
+     ~ Var.Map.In x m1 -> submap m1 (Var.Map.add x t m2) -> submap m1 m2.
 Proof.
 Admitted.
 
@@ -48,17 +51,9 @@ Lemma dominus_nin : forall {X} (m1 m2 : Var.Map.t X) x,
 Proof.
 Admitted.  
 
-Lemma dominus_partition1 : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Var.Map.Partition m1 (dominus m1 m2) m2 ->
-    Var.Map.Partition m2 (dominus m2 m3) m3 ->
-    Var.Map.Partition m1 (dominus m1 m3) m3.
-Proof.
-Admitted.
-
-Lemma dominus_partition2 : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Var.Map.Partition m1 (dominus m1 m2) m2 ->
-    Var.Map.Partition m2 (dominus m2 m3) m3 ->
-    Var.Map.Partition (dominus m1 m3) (dominus m1 m2) (dominus m2 m3).
+Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
+    submap m1 m2 -> submap m2 m3 ->
+    Var.Map.Partition (dominus m3 m1) (dominus m3 m2) (dominus m2 m1).
 Proof.
 Admitted.
 
@@ -74,10 +69,10 @@ Proof.
 Admitted.
 
 Lemma soundness : forall e G D D' T T' t,
-    Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
-    Var.Map.Partition D (dominus D D') D' /\
-      Var.Map.Partition T (dominus T T') T' /\
-      Expr.WellTyped G (dominus D D') (dominus T T') e t
+    typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
+    submap D' D /\
+      submap T' T /\
+      WellTyped G (dominus D D') (dominus T T') e t
 .
 Proof.
   intros e.
@@ -90,15 +85,9 @@ Proof.
     {
       inversion H; subst.
       split.
-      {
-        rewrite (Var.Map.Proofs.empty_map_equal (dominus D' D') (dominus_self D')).
-        apply Var.Map.Proofs.partition_empty_l; auto.
-      }
+      { apply submap_self. }
       split.
-      {
-        rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
-        apply Var.Map.Proofs.partition_empty_l; auto.
-      }
+      { apply submap_self. }
       {
         eapply WTCVar.
         apply dominus_self.
@@ -112,13 +101,10 @@ Proof.
         inversion H; subst.
         split.
         {
-          apply dominus_part_remove; auto.
+          apply submap_remove; auto.
         }
         split.
-        {
-          rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
-          apply Var.Map.Proofs.partition_empty_l; auto.
-        }
+        { apply submap_self. }
         {
           eapply WTQVar.
           apply none_nmaps; auto.
@@ -164,15 +150,15 @@ Proof.
                      ) as [ IHe2D [IHe2T IHe2WT] ].
 
             inversion H; subst; simpl in *.
-            apply (dominus_part_add
-                     (Df l) D' x (tf l) (none_nmaps D' x Hxinl0)) in IHe2D.            
+            apply (submap_add
+                     D' (Df l) x (tf l) (none_nmaps D' x Hxinl0)) in IHe2D.            
             split.
             {
-              apply (dominus_partition1 D (Df l)); auto.
+              apply (submap_trans D' (Df l) D); auto.
             }
             split.
             {
-              apply (dominus_partition1 T (Tf l)); auto.     
+              apply (submap_trans T' (Tf l) T); auto.     
             }
             {
               eapply WTLetIn.
@@ -186,14 +172,14 @@ Proof.
                 eapply IHe2WT.
               }
               {
-                apply dominus_partition2; auto.
+                apply submap_dominus; auto.
               }
               {
                 apply dominus_nin; auto.
                 apply none_nmaps; auto.
               }
               {
-                apply dominus_partition2; auto.
+                apply submap_dominus; auto.
               }
             }
           }
@@ -213,13 +199,11 @@ Proof.
       inversion H; subst; simpl in *.
       split.
       {
-        rewrite (Var.Map.Proofs.empty_map_equal (dominus D' D') (dominus_self D')).
-        apply Var.Map.Proofs.partition_empty_l; auto.
+        apply submap_self; auto.
       }
       split.
       {
-        rewrite (Var.Map.Proofs.empty_map_equal (dominus T' T') (dominus_self T')).
-        apply Var.Map.Proofs.partition_empty_l; auto.
+        apply submap_self; auto.        
       }
       {
         eapply WTBang.
