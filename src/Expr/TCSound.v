@@ -353,21 +353,11 @@ Proof.
               }
               {
                 eapply WTIf.
-                {
-                  eauto.
-                }
-                {
-                  eauto.
-                }
-                {
-                  eauto.
-                }
-                {
-                  apply (submap_dominus D' Dl D); auto.
-                }
-                {
-                  apply (submap_dominus T' Tl T); auto.
-                }
+                eauto.
+                eauto.
+                eauto.
+                apply (submap_dominus D' Dl D); auto.
+                apply (submap_dominus T' Tl T); auto.
               }
             }
             { discriminate. }
