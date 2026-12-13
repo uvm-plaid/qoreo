@@ -84,7 +84,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
+  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
 
   (* Case Var *)
   + intros.
@@ -232,7 +232,9 @@ Proof.
     { discriminate. }
 
   (* Case LetBang *)
-  + 
+  + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
           
 (*
 Lemma tc_partition : forall e G D D' T T' t,
