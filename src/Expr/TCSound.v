@@ -15,11 +15,28 @@ Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
 Proof.
 Admitted.
 
-Lemma dominus_add : forall {X} (m1 m2 : Var.Map.t X) x t,
+Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
     Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). 
 Proof.
 Admitted.
+
+Lemma dominus_part_remove : forall {X} (m : Var.Map.t X) x,
+    Var.Map.Partition m (dominus m (Var.Map.remove x m)) (Var.Map.remove x m). 
+Proof.
+Admitted.
+
+Lemma dominus_part_add : forall {X} (m1 m2 : Var.Map.t X) x t,
+     ~ Var.Map.In x m2 ->
+     Var.Map.Partition (Var.Map.add x t m1) (dominus (Var.Map.add x t m1) m2) m2 ->
+     Var.Map.Partition m1 (dominus m1 m2) m2.
+Proof.
+Admitted.
+
+Lemma dominus_nin : forall {X} (m1 m2 : Var.Map.t X) x,
+    ~ Var.Map.In x m1 -> ~ Var.Map.In x (dominus m1 m2).
+Proof.
+Admitted.  
 
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
@@ -39,9 +56,9 @@ Proof.
 Admitted.
 
 Lemma dominus_partition2 : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Var.Map.Partition m1 (dominus m1 m3) m3 ->
-    Var.Map.Partition m3 (dominus m3 m2) m2 ->
-    Var.Map.Partition (dominus m1 m2) (dominus m1 m3) (dominus m3 m2).
+    Var.Map.Partition m1 (dominus m1 m2) m2 ->
+    Var.Map.Partition m2 (dominus m2 m3) m3 ->
+    Var.Map.Partition (dominus m1 m3) (dominus m1 m2) (dominus m2 m3).
 Proof.
 Admitted.
 
@@ -55,6 +72,7 @@ Proof.
   intros e.
   induction e as [ x | x | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? | ? ].
 
+  (* Case Var *)
   + intros.
     unfold typecheck in H.
     destruct (Var.Map.find (elt:=Typ.t) x G) eqn:HinG.
@@ -83,7 +101,7 @@ Proof.
         inversion H; subst.
         split.
         {
-          admit.
+          apply dominus_part_remove; auto.
         }
         split.
         {
@@ -100,6 +118,7 @@ Proof.
       { discriminate. }
     }
 
+  (* Case LetIn *)
   + intros.
     unfold typecheck in H.
     fold typecheck in H. (* question: nicer way to do this? *)
@@ -132,15 +151,17 @@ Proof.
                           (tf l0)
                           He2TC
                      ) as [ IHe2D [IHe2T IHe2WT] ].
-            
+
             inversion H; subst; simpl in *.
+            apply (dominus_part_add
+                     (Df l) D' x (tf l) (none_nmaps D' x Hxinl0)) in IHe2D.            
             split.
             {
-              admit.
+              apply (dominus_partition1 D (Df l)); auto.
             }
             split.
             {
-              apply (dominus_partition1 T (Tf l)); auto.
+              apply (dominus_partition1 T (Tf l)); auto.     
             }
             {
               eapply WTLetIn.
@@ -149,10 +170,35 @@ Proof.
               }
               {
                 pose proof (none_nmaps D' x Hxinl0) as Hnmaps.
-                pose proof (dominus_add (Df l) D' x (tf l) Hnmaps) as Hmma.
+                pose proof (dominus_add_comm (Df l) D' x (tf l) Hnmaps) as Hmma.
                 rewrite Hmma in IHe2WT.
                 eapply IHe2WT.
               }
+              {
+                apply dominus_partition2; auto.
+              }
+              {
+                apply dominus_nin; auto.
+                apply none_nmaps; auto.
+              }
+              {
+                apply dominus_partition2; auto.
+              }
+            }
+          }
+        }
+        { discriminate. }
+      }
+    }
+    { discriminate. }
+
+  (* Case Bang *)
+  + 
+
+
+
+
+    
 (*
 Lemma tc_partition : forall e G D D' T T' t,
     Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
