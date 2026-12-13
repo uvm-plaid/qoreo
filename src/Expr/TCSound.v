@@ -98,7 +98,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | ? | ? | ? | ? | ? | ? ].
+  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | q | ? | ? | ? | ? | ? ].
 
   (* Case Var *)
   + intros.
@@ -533,4 +533,36 @@ Proof.
     
   (* Case Meas *)
   + intros.
+    unfold typecheck in H.
+    fold typecheck in H.
+    
+    destruct (typecheck G D T e) eqn:HeTC.
+    {
+      destruct l as [Dl Tl tl] eqn:Hl.
+      destruct tl eqn:Htl.
+
+      discriminate.
+
+      {
+        inversion H; subst; simpl.
+
+        destruct (IHe G D D' T T' QUBIT HeTC) as [ IHeD [IHeT IHeWT] ].
+
+        split.
+        auto.
+        split.
+        auto.
+        eapply WTMeas; auto.
+      }
+
+      discriminate.
+      discriminate.
+      discriminate.
+      discriminate.
+    }
+    
+    discriminate.
+
+    (* Case Qref *)
+    + 
     
