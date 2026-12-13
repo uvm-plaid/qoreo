@@ -1,3 +1,4 @@
+From Qoreo.Base Require Import Var.
 From Stdlib Require Export
   FSets.FMapList FSets.FSetList FSets.FMapFacts OrderedType OrderedTypeEx.
 From QuantumLib Require Export Matrix Pad Quantum.
@@ -55,6 +56,13 @@ Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
     submap m1 m2 -> submap m2 m3 ->
     Var.Map.Partition (dominus m3 m1) (dominus m3 m2) (dominus m2 m1).
 Proof.
+Admitted.
+
+Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
+    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
+  (* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
+                                dominus_add_comm but not here? *)                                
+Proof.                          
 Admitted.
 
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
@@ -196,6 +204,9 @@ Proof.
     destruct (typecheck G D T e) eqn:HeTC.
     {
       destruct (Var.Map.domain_eqb (Df l) D && Var.Map.domain_eqb (Tf l) T) eqn:Hdomeq.
+      apply Bool.andb_true_iff in Hdomeq. (* convert bool to Prop *)
+      destruct Hdomeq as [ HdomeqD HdomeqT ].
+        
       inversion H; subst; simpl in *.
       split.
       {
@@ -208,7 +219,21 @@ Proof.
       {
         eapply WTBang.
         destruct (IHe G D' (Df l) T' (Tf l) (tf l) HeTC)  as [ IHeD [IHeT IHeWT] ].
-    
+        {
+          rewrite (submap_dom_eq (Df l) D' IHeD HdomeqD) in IHeWT. (* question: see submap_dom_eq *)
+          rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. (* question: see submap_dom_eq *)
+          auto.
+        }
+        { apply dominus_self; auto. }
+        { apply dominus_self; auto. }
+      }
+      { discriminate. }
+    }
+    { discriminate. }
+
+  (* Case LetBang *)
+  + 
+          
 (*
 Lemma tc_partition : forall e G D D' T T' t,
     Typecheck.typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
