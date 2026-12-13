@@ -509,7 +509,28 @@ Proof.
             eauto.
           }
 
+          apply submap_dominus; auto.
+
+          apply dominus_nin; auto.
+          apply none_nmaps; auto.
           
+          apply dominus_nin; auto.
+          apply none_nmaps; auto.
+
+          auto.
           
-          
-          
+          apply submap_dominus; auto.
+
+          discriminate.
+        }
+        discriminate.
+        discriminate.
+      }
+    }
+    destruct (FSet.MF.eq_dec x y).
+    discriminate.
+    discriminate.
+    
+  (* Case Meas *)
+  + intros.
+    
