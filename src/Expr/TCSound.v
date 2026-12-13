@@ -83,9 +83,8 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-(*
-  question: I think a reflection lemma is needed for type equality,
-  see, e.g., the If case. *)
+(* question: I think a reflection lemma is needed for type equality,
+   see, e.g., the If case. *)
 Lemma typ_eqb_eq : forall t1 t2,
     Expr.Typ.eqb t1 t2 = true -> t1 = t2.
 Proof.
