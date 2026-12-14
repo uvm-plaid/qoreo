@@ -757,6 +757,8 @@ Proof.
       {
         destruct (typecheck (Map.add f (Lolli (BANG t1) t2) (Map.add x t1 G)) D T e) eqn:HeTC.
         {
+          (* Note: somewhat nicer way to deconstruct boolean conjunctions
+             than conversion to Prop as in Case Bang. *)
           destruct Map.domain_eqb eqn:HeqcheckD in H.
           {
             destruct Map.domain_eqb eqn:HeqcheckT in H.
@@ -794,3 +796,7 @@ Proof.
         discriminate.
       }
       
+    (* Case App *)
+    + intros.
+      unfold typecheck in H.
+      fold typecheck in H.
