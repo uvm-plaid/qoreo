@@ -43,7 +43,7 @@ Create HintDb var_db.
   #[global] Hint Rewrite Map.Properties.F.map_in_iff : var_db.
   #[global] Hint Rewrite Map.Properties.F.remove_mapsto_iff : var_db.
   #[global] Hint Rewrite Map.Properties.F.empty_in_iff : var_db.
-
+  
   #[global] Hint Rewrite Map.Properties.F.remove_in_iff : var_db.
   #[global] Hint Rewrite Map.Proofs.disjoint_add_1 : var_db.
   #[global] Hint Rewrite Map.Proofs.disjoint_add_2 : var_db.
@@ -72,6 +72,7 @@ Create HintDb var_db.
   #[global] Hint Rewrite Map.Proofs.remove_remove : var_db.
 
   #[global] Hint Rewrite @Map.FSetProofs.setminus_mapsto_iff : var_db.
+  #[global] Hint Rewrite Map.FSetProofs.setminus_in_iff : var_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_add : var_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_singleton : var_db.
   #[global] Hint Rewrite Map.FSetProofs.find_setminus : var_db.

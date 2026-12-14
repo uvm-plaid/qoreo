@@ -36,146 +36,7 @@ Open Scope list_scope.
 Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
 
-
-Module Typ.
-  (*
-  Inductive t :=
-  | Loc : Expr.Typ.t -> t
-  | Unit : t
-  | Pair : t -> t -> t.
-  *)
-
-
-  Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
-    match τ with
-    | Choreography.Typ.Local B τ' =>
-      if Actor.eq_dec A B then τ' else Expr.Typ.Unit
-    | Choreography.Typ.Unit => Expr.Typ.Unit
-    | Choreography.Typ.Tensor τ1 τ2 =>
-      Expr.Typ.Tensor (epp A τ1) (epp A τ2)
-    end.
-
-
-End Typ.
-
-
-(* We actually will want our own patterns here, without Actor names. *)
-Module Pattern.
-  Inductive t :=
-  | Var : Var.t -> t
-  | Unit : t
-  | Pair : t -> t -> t
-  | Bang : Var.t -> t.
-
-  Fixpoint in_pat (x : Var.t) (p : t) : bool :=
-    match p with
-    | Var y | Bang y =>
-      if Var.eq_dec x y then true else false
-    | Unit => false
-    | Pair p1 p2 => in_pat x p1 || in_pat x p2
-    (*| Pair y1 y2 => if Var.eq_dec x y1 then true
-                    else if Var.eq_dec x y2 then true
-                    else false
-                    *)
-    end.
-
-  Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> t -> Expr.Typ.t -> Prop :=
-
-  | WTVar : forall Γ Δ x τ,
-    ~ Var.Map.In x Γ ->
-    Var.Map.Singleton x τ Δ ->
-    WellTyped Γ Δ (Var x) τ
-
-  | WTBang : forall Γ Δ x τ,
-    Var.Map.MapsTo x τ Γ ->
-    Var.Map.Empty Δ ->
-    WellTyped Γ Δ (Bang x) (Expr.Typ.BANG τ)
-
-  | WTUnit : forall Γ Δ,
-    Var.Map.Empty Δ ->
-    WellTyped Γ Δ Unit Expr.Typ.Unit
-
-  | WTPair : forall Γ1 Γ2 Δ1 Δ2 Γ Δ p1 p2 τ1 τ2,
-    WellTyped Γ1 Δ1 p1 τ1 ->
-    WellTyped Γ2 Δ2 p2 τ2 ->
-    Var.Map.Partition Γ Γ1 Γ2 ->
-    Var.Map.Partition Δ Δ1 Δ2 ->
-    WellTyped Γ Δ (Pair p1 p2) (Expr.Typ.Tensor τ1 τ2)
-  .
-
-  Fixpoint epp (A : Actor.t) (p : Choreography.Pattern.t) : t :=
-    match p with
-    | Choreography.Pattern.Var B x =>
-      if Actor.eq_dec A B then Var x else Unit
-    | Choreography.Pattern.Bang B x =>
-      if Actor.eq_dec A B then Bang x else Unit
-    | Choreography.Pattern.VarPair B x1 x2 =>
-      if Actor.eq_dec A B then Pair (Var x1) (Var x2) else Unit
-    | Choreography.Pattern.Unit => Unit
-    | Choreography.Pattern.Pair p1 p2 => Pair (epp A p1) (epp A p2)
-    end.
-
-  (*
-  Lemma WT_epp_None : forall p G D τ A,
-    Choreography.Pattern.WellTyped G D p τ ->
-    epp A p = None ->
-    Typ.epp A τ = None.
-  Proof.
-    intros p G D τ A HWT.
-    induction HWT; intros Hepp; simpl in *; auto.
-    * Actor.Map.Tactics.compare A A0; auto; discriminate.
-    * destruct (epp A p1) as [p1' | ] eqn:Hp1'.
-      { destruct (epp A p2); discriminate. }
-      rewrite IHHWT1; auto.
-
-    * Actor.Map.Tactics.compare A A0; auto; discriminate.
-  Qed.
-  *)
-  
-
-  Lemma WT_EPP : forall p G D τ,
-    Choreography.Pattern.WellTyped G D p τ ->
-    forall A,
-    WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (epp A p) (Typ.epp A τ).
-  Proof.
-    intros ? ? ? ? HWT;
-      induction HWT;
-        intros A0; simpl.
-    * specialize (H A0); specialize (H0 A0).
-      Actor.Map.Tactics.compare A0 A;
-        constructor;
-        ChorEnv.simplify.
-      Var.solve.
-    * specialize (H0 A0); specialize (H1 A0).
-      Actor.Map.Tactics.compare A0 A.
-      2:{ constructor; ChorEnv.simplify. }
-      eapply WTPair with
-        (Γ1 := Var.Map.empty _)
-        (Γ2 := Var.Map.empty _)
-        (Δ1 := Var.Map.singleton x1 tau1)
-        (Δ2 := Var.Map.singleton x2 tau2).
-      + constructor; Var.simplify. 
-      + constructor; Var.simplify. 
-      + rewrite H0. auto with var_db.
-      + rewrite H2.
-        Var.Map.Tactics.reflect_partition;
-          Var.simplify.
-        unfold Var.Map.singleton.
-        Var.solve.
-
-    * constructor; auto. specialize (H0 A0). Var.solve.
-    * econstructor; auto.
-    * specialize (H A0); specialize (H1 A0).
-      ChorEnv.simplify.
-      + constructor; Var.solve.
-        rewrite H0.
-        Var.simplify.
-      + constructor; auto.
-        rewrite H1. auto with var_db.
-  Qed.
-
-
-End Pattern.
+Module Pattern := Expr.Pattern.
 
 
 Module Label.
@@ -236,12 +97,11 @@ End Label.
 Module Process.
     Inductive t : Type :=
 
-    (*| Var   : Var.t -> t*)
-    | LetIn : Pattern.t -> t -> t -> t
+    | LetIn : Expr.Pattern.t -> t -> t -> t
 
     | Ret : Expr.t -> t
 
-    | Unit    : t
+    (*| Unit    : t*)
     | Pair    : t -> t -> t
     | Send : Expr.t -> Actor.t -> t
     | Receive : Actor.t -> t
@@ -250,59 +110,43 @@ Module Process.
     | ReceiveIf    : Actor.t -> t -> t -> t
     .
 
-    Fixpoint subst (x : Var.t) (v : Expr.t) (P : t) : t :=
+    Fixpoint subst (σ : Var.Map.t Expr.t) (P : t) : t :=
     match P with
-    (*| Var y => if Var.eq_dec x y then Ret v else Var y*)
     | LetIn p P1 P2 =>
-      LetIn p (subst x v P1)
-        (if Pattern.in_pat x p
-          then P2
-          else subst x v P2)
-    | Ret e => Ret (Expr.subst x v e)
-    | Unit => Unit
-    | Pair P1 P2 => Pair (subst x v P1) (subst x v P2)
-    | Send e B => Send (Expr.subst x v e) B
+      LetIn p (subst σ P1)
+        (subst (Var.Map.setminus (Expr.Pattern.vars p) σ) P2)
+    | Ret e => Ret (Expr.Substitution.subst σ e)
+    (*| Unit => Unit*)
+    | Pair P1 P2 => Pair (subst σ P1) (subst σ P2)
+    | Send e B => Send (Expr.Substitution.subst σ e) B
     | Receive B => Receive B
     | EPR B => EPR B
     | SendIf e tgts P1 P2 =>
-      SendIf (Expr.subst x v e) tgts (subst x v P1) (subst x v P2)
+      SendIf (Expr.Substitution.subst σ e) tgts (subst σ P1) (subst σ P2)
     | ReceiveIf B P1 P2 =>
-      ReceiveIf B (subst x v P1) (subst x v P2)
+      ReceiveIf B (subst σ P1) (subst σ P2)
     end.
 
-    Fixpoint subst_pat p (v : t) P :=
-    match p, v with
-      | Pattern.Var x, Ret v' =>
-        subst x v' P
-      | Pattern.Bang x, Ret (Expr.Bang e') =>
-        subst x e' P
-      | Pattern.Unit, Unit => P
-      | Pattern.Pair p1 p2, Pair v1 v2 =>
-        subst_pat p1 v1 (subst_pat p2 v2 P)
-      | Pattern.Pair p1 p2, Ret (Expr.Pair v1 v2) =>
-        subst_pat p1 (Ret v1) (subst_pat p2 (Ret v2) P)
 
-      | _, _ => P
-      end.
-
+    (*
     Inductive Val : t -> Prop :=
     | VRet : forall v, Expr.Val v -> Val (Ret v)
     | VUnit : Val Unit
     | VPair :forall v1 v2,
       Val v1 -> Val v2 -> Val (Pair v1 v2)
     .
+    *)
 
     (* Types *)
 
     Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> Var.Map.t nat -> t -> Expr.Typ.t -> Prop :=
-    | WTLetIn : forall Γ Δ Θ Γ0 Δ0 Δ1 Δ2 Θ1 Γ' Δ' Θ2 p P1 P2 τ0 τ',
-      Pattern.WellTyped Γ0 Δ0 p τ0 ->
-      WellTyped Γ Δ1 Θ1 P1 τ0 ->
-      WellTyped Γ' Δ' Θ2 P2 τ' ->
+    | WTLetIn : forall Δ1 Δ2 Δ2' Γ' Θ1 Θ2 τ Γ Δ Θ p P1 P2 τ',
+      WellTyped Γ Δ1 Θ1 P1 τ ->
 
-      Var.Map.Partition Γ' Γ Γ0 ->
+      Pattern.Extends Γ Δ2 p τ Γ' Δ2' ->
+      WellTyped Γ' Δ2' Θ2 P2 τ' ->
+      
       Var.Map.Partition Δ Δ1 Δ2 ->
-      Var.Map.Partition Δ' Δ2 Δ0 ->
       Var.Map.Partition Θ Θ1 Θ2 ->
 
       WellTyped Γ Δ Θ (LetIn p P1 P2) τ'
@@ -310,11 +154,6 @@ Module Process.
     | WTRet : forall Γ Δ Θ e τ,
       Expr.WellTyped Γ Δ Θ e τ ->
       WellTyped Γ Δ Θ (Ret e) τ
-
-    | WTUnit : forall Γ Δ Θ,
-      Var.Map.Empty Δ ->
-      Var.Map.Empty Θ ->
-      WellTyped Γ Δ Θ Unit Expr.Typ.Unit
 
     | WTPair : forall Δ1 Δ2 Θ1 Θ2 Γ Δ Θ C1 C2 τ1 τ2,
       WellTyped Γ Δ1 Θ1 C1 τ1 ->
@@ -379,6 +218,9 @@ Module Process.
           auto; fail).
         * rewrite Heq1, Heq2, Heq3 in *.
           econstructor; eauto.
+          apply IHHWT1; auto; try reflexivity.
+        * rewrite Heq1, Heq2, Heq3 in *.
+          econstructor; eauto.
         * rewrite Heq1, Heq2, Heq3 in *.
           econstructor; eauto.
           apply IHHWT1; auto; try reflexivity.
@@ -411,11 +253,11 @@ Module Process.
            (LetIn p P1' P2)
 
     | LetInB : forall p v P2 T cfg P2' T' cfg',
-      Val v ->
-      P2' = subst_pat p v P2 ->
+      Expr.Val v ->
+      P2' = subst (Expr.Substitution.of_pattern p v) P2 ->
       Var.Map.Equal T' T ->
       cfg' = cfg ->
-      step (LetIn p v P2)
+      step (LetIn p (Ret v) P2)
            (Label.Internal T cfg T' cfg')
            P2'
 
@@ -424,10 +266,21 @@ Module Process.
       step P1 l P1' ->
       step (Pair P1 P2) l (Pair P1' P2)
 
-    | PairC2 : forall P1 P2 l P2',
-      Val P1 ->
+    | PairC2 : forall v1 P2 l P2',
+      Expr.Val v1 ->
       step P2 l P2' ->
-      step (Pair P1 P2) l (Pair P1 P2')
+      step (Pair (Ret v1) P2) l (Pair (Ret v1) P2')
+
+    | PairB : forall v1 v2 T T' cfg cfg',
+      Expr.Val v1 ->
+      Expr.Val v2 ->
+
+      Var.Map.Equal T' T ->
+      cfg' = cfg ->
+
+      step (Pair (Ret v1) (Ret v2))
+           (Label.Internal T cfg T' cfg')
+           (Ret (Expr.Pair v1 v2))
 
     | SendC : forall e B T cfg e' T' cfg',
       Expr.step e T cfg e' T' cfg' ->
@@ -439,7 +292,7 @@ Module Process.
       Expr.Val v ->
       step (Send v B)
            (Label.Send v B)
-           Unit
+           (Ret Expr.Unit)
 
     | ReceiveB : forall A v,
       Expr.Val v ->
@@ -498,6 +351,118 @@ Module Process.
       subst.
     split; intros; eapply stepProper'; eauto; symmetry; auto.
   Qed.
+
+  (* Congruence relation on processes *)
+  Inductive Cong (R : t -> t -> Prop) : t -> t -> Prop :=
+  | BaseCong : forall P1 P2,
+    R P1 P2 ->
+    Cong R P1 P2
+  | BaseSym : forall P1 P2,
+    R P2 P1 ->
+    Cong R P1 P2
+  
+  | CLetIn : forall p P1 P1' P2 P2',
+    Cong R P1 P1' ->
+    Cong R P2 P2' ->
+    Cong R (LetIn p P1 P2)
+           (LetIn p P1' P2')
+  | CRet : forall e,
+    Cong R (Ret e) (Ret e)
+  | CPair : forall P1 P1' P2 P2',
+    Cong R P1 P1' ->
+    Cong R P2 P2' ->
+    Cong R (Pair P1 P2) (Pair P1' P2')
+  | CSend : forall e B,
+    Cong R (Send e B) (Send e B)
+  | CReceive : forall A,
+    Cong R (Receive A) (Receive A)
+  | CEPR : forall A,
+    Cong R (EPR A) (EPR A)
+  | CSendIf : forall e tgts1 tgts2 P1 P1' P0 P0',
+    Cong R P1 P1' ->
+    Cong R P0 P0' ->
+    Actor.FSet.Equal tgts1 tgts2 ->
+    Cong R (SendIf e tgts1 P1 P0)
+           (SendIf e tgts2 P1' P0')
+  | CReceiveIf : forall A P1 P1' P0 P0',
+    Cong R P1 P1' ->
+    Cong R P0 P0' ->
+    Cong R (ReceiveIf A P1 P0)
+           (ReceiveIf A P1' P0').
+
+
+  #[global] Instance CongRefl : forall R, Reflexive (Cong R).
+  Admitted.
+
+  #[global] Instance CongSymm : forall R, Symmetric (Cong R).
+  Admitted.
+
+  #[global] Instance CongTrans : forall R, Transitive (Cong R).
+  Admitted.
+
+
+  (*
+  #[global] Instance CongProper : forall R,
+    Proper (Cong R ==> Cong R ==> iff) (Cong R).
+  Proof.
+    intros R P1 P1' HP1 P2 P2' HP2.
+    split.
+    * intros HP12. transitivity P2; auto.
+      rewrite <- HP1.
+  Admitted.
+  *)
+    
+  
+  Inductive EquivR : t -> t -> Prop :=
+  | LetUnit : forall P,
+    EquivR (LetIn Expr.Pattern.Unit (Ret Expr.Unit) P)
+          P
+  | LetPair : forall p1 p2 P1 P2 P,
+    EquivR (LetIn (Expr.Pattern.Pair p1 p2) (Pair P1 P2) P)
+          (LetIn p1 P1 (LetIn p2 P2 P))
+  | PairR : forall e1 e2,
+    EquivR (Pair (Ret e1) (Ret e2))
+           (Ret (Expr.Pair e1 e2))
+  .
+  Definition Equiv := Cong EquivR.
+  #[global] Instance EquivRProper : Proper (eq ==> eq ==> iff) EquivR.
+  Admitted.
+
+    (* TODO: move these instances to the relevant places *)
+  #[global] Instance expr_substProper : Proper (Var.Map.Equal ==> eq ==> eq) Expr.Substitution.subst.
+  Admitted.
+
+  #[global] Instance substProper : Proper (Var.Map.Equal ==> eq ==> eq) subst.
+  Proof.
+    intros σ1 σ2 Hσ ? P ?; subst.
+    revert σ1 σ2 Hσ.
+    induction P; intros ? ? Hσ; simpl; auto;
+      f_equal;
+      try (apply IHP1; auto; fail);
+      try (apply IHP2; auto; fail);
+      try (rewrite Hσ; auto; fail).
+    apply IHP2. rewrite Hσ. reflexivity.
+  Qed.
+
+
+  #[global] Instance LetInEquivProper :
+    Proper (eq ==> Network.Process.Equiv ==> Network.Process.Equiv ==> Network.Process.Equiv) Network.Process.LetIn.
+  Admitted.
+  #[global] Instance PairProper :
+    Proper (Network.Process.Equiv ==> Network.Process.Equiv ==> Network.Process.Equiv) Network.Process.Pair.
+  Admitted.
+
+  #[global] Instance SendIfProper :
+    Proper
+    (eq ==> Actor.FSet.Equal ==> Equiv ==> Equiv ==> Equiv)
+    SendIf.
+  Admitted.
+
+  #[global] Instance ReceiveIfProper :
+    Proper
+    (eq ==> Equiv ==> Equiv ==> Equiv)
+    ReceiveIf.
+  Admitted.
 
 End Process.
 
@@ -665,69 +630,7 @@ Module Network.
   Qed.
 End Network.
 
-(*
-Fixpoint epp_pat (A : Actor.t) (pat : Choreography.Pattern.t) : Pattern.t :=
-  match pat with
-  | Choreography.Pattern.Var B x =>
-    if Actor.eq_dec A B
-    then Pattern.Var x
-    else Pattern.Unit
-  | Choreography.Pattern.Unit => Pattern.Unit
-  | Choreography.Pattern.Pair pat1 pat2 =>
-    Pattern.Pair (epp_pat A pat1) (epp_pat A pat2)
-  | Choreography.Pattern.Bang B x =>
-    if Actor.eq_dec A B
-    then Pattern.Bang x
-    else Pattern.Unit
-  end.
-  *)
 
-Fixpoint epp (A : Actor.t) (c : Choreography.t) : Process.t :=
-  match c with
-
-  | Choreography.Loc B e =>
-    if Actor.eq_dec A B
-    then Process.Ret e
-    else Process.Unit
-
-  | Choreography.Unit => Process.Unit
-
-  | Choreography.Pair C1 C2 => Process.Pair (epp A C1) (epp A C2)
-
-  | Choreography.LetIn pat C1 C2 =>
-    Process.LetIn (Pattern.epp A pat) (epp A C1) (epp A C2)
-
-  | Choreography.Send B1 e B2 =>
-    if Actor.eq_dec A B1
-    then if Actor.eq_dec A B2
-    then Process.Ret e
-    else Process.Send e B2
-    else if Actor.eq_dec A B2
-    then Process.Receive B1
-    else Process.Unit
-
-  | Choreography.EPR B1 B2 =>
-    if Actor.eq_dec A B1
-    then if Actor.eq_dec A B2
-    then Process.Ret
-          (Expr.Unitary Config.Unitary.CNOT
-            (Expr.Pair (Expr.Unitary Config.Unitary.H (Expr.New (Expr.Bit false)))
-                  (Expr.New (Expr.Bit false))))
-    else Process.Pair (Process.EPR B2) Process.Unit
-    else if Actor.eq_dec A B2
-    then Process.Pair Process.Unit (Process.EPR B1)
-    else Process.Pair Process.Unit Process.Unit
-
-  | Choreography.If B e C1 C2 =>
-    let tgts := Actor.FSet.remove B (Actor.FSet.union (Choreography.actors C1) (Choreography.actors C2)) in
-    if Actor.eq_dec A B
-    then Process.SendIf e tgts (epp A C1) (epp A C2)
-    else if Actor.Map.FSetProofs.in_dec A tgts
-    then Process.ReceiveIf B (epp A C1) (epp A C2)
-    else (*Process.Unit*) (* depends on structure of the return type of C1/C2 *)
-      epp A C1
-
-end.
 
 (*
 Lemma epp_WellTyped_None : forall G D T C τ A,
@@ -764,121 +667,9 @@ Proof.
 Admitted.
 *)
 
-Lemma WT_EPP : forall G D T C τ,
-  Choreography.WellTyped G D T C τ ->
-  forall A,
-  Process.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (ChorEnv.find A T) (epp A C) (Typ.epp A τ).
-Proof.
-  intros G D T C τ HWT.
-  induction HWT; intros A0;
-    simpl in *;
-    try discriminate.
-  * eapply Process.WTLetIn
-      with (Δ0 := ChorEnv.find A0 D1'); eauto.
-    { apply Pattern.WT_EPP; auto. }
-    { (* partition_sym *)
-      ChorEnv.specialize_partition A0.
-      Var.Map.Tactics.reflect_partition.
-      2:{
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D').
-        rewrite (Var.Map.Proofs.concat_sym (ChorEnv.find A0 D1')); auto.
-        reflexivity.
-      }
-      Var.simplify.
-    }
-  * (* Ret *)
-    Actor.Map.Tactics.compare A0 A; try discriminate.
-    2:{ constructor.
-      apply H0. Actor.simplify.
-      apply H1. Actor.simplify.
-    }
-    constructor; auto.
-  * constructor; auto.
-    { specialize (H A0). Var.solve. }
-    { specialize (H0 A0). Var.solve. }
-  * econstructor; eauto.
-  
-  * Actor.Map.Tactics.compare A0 A;
-    Actor.Map.Tactics.compare A0 B.
-    { (* A0 = A = B *)
-      constructor; auto.
-    }
-    { (* A = A0 ≠ B *)
-      econstructor; eauto.
-    }
-    { (* A ≠ A0 = B *)
-      subst.
-      econstructor; eauto.
-      { apply H0. Actor.simplify. } 
-      { apply H1. Actor.simplify. } 
-    }
-    { (* A ≠ A0 ≠ B *)
-      constructor.
-      { apply H0. Actor.simplify. } 
-      { apply H1. Actor.simplify. } 
-    }
-  * Actor.Map.Tactics.compare A0 A;
-    Actor.Map.Tactics.compare A0 B; subst;
-    try eapply Process.WTPair
-        with (Δ2 := Var.Map.empty _) 
-             (Δ1 := Var.Map.empty _)
-             (Θ2 := Var.Map.empty _)
-             (Θ1 := Var.Map.empty _);
-      try match goal with
-      | [ |- Process.WellTyped _ _ _ _ _ ] =>
-        constructor; Var.solve
-      | [ H : ChorEnv.Empty ?M
-        |- Var.Map.Partition (ChorEnv.find ?X ?M) _ _ ] =>
-        rewrite (H X); auto with var_db
-      end.
 
-    (* self-EPR *)
-    econstructor; auto.
-    apply Expr.WTPair
-      with (Δ1 := Var.Map.empty _)
-           (Δ2 := Var.Map.empty _)
-           (Θ1 := Var.Map.empty _)
-           (Θ2 := Var.Map.empty _).
-    3:{ specialize (H B). rewrite H.
-        auto with var_db.
-    }
-    3:{
-      specialize (H0 B). rewrite H0.
-      auto with var_db.
-    }
-    2:{
-      constructor. constructor; auto with var_db.
-    }
-    {
-      constructor; auto.
-      constructor; auto.
-      constructor; auto with var_db.
-    }
 
-  * (* IF *)
-    ChorEnv.specialize_partition A0.
-    Actor.Map.Tactics.compare A0 A.
-    { (* A0 = A *)
-      econstructor; eauto;
-        ChorEnv.simplify.
-    }
-    (* A0 <> A *)
-    unfold Actor.Map.singleton in *.
-    ChorEnv.simplify.
-    Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D).
-    Var.Map.Tactics.rewrite_map (ChorEnv.find A0 T).
-    destruct (Actor.Map.FSetProofs.in_dec A0 (Actor.FSet.remove A (Actor.FSet.union (Choreography.actors C1) (Choreography.actors C2))))
-      as [Hin | Hin].
-    { (* in *)
-      econstructor; eauto.
-    }
-    {
-      (* Lemma: If A0 ∉ actors(C) and C : τ 
-         then Typ.epp A0 τ = Unit? Rather, it should be
-         unit up to the structure of tau... *)
-      auto.
-    }
-Qed.
+
 
 
 (*
@@ -956,16 +747,6 @@ Inductive EPP : Actor.t -> Choreography.t -> Process.t -> Prop :=
 .
 *)
 
-
-Inductive EPP_N C : Network.t -> Prop :=
-| EPP_N_empty : forall N,
-  Actor.Map.Empty N ->
-  EPP_N C N
-| EPP_N_add : forall A PA N,
-  Actor.Map.MapsTo A PA N ->
-  epp A C = PA ->
-  EPP_N C (Actor.Map.remove A N) ->
-  EPP_N C N.
 
 (*
 Definition eppI (D : Actor.t) (I : Choreography.Insn.t) :=

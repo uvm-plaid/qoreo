@@ -11,12 +11,6 @@ From Stdlib Require Import Setoid.
 From Stdlib Require Import Morphisms (* for Proper *).
 Require Import Stdlib.Program.Equality.
 
-From Qoreo.Base Require Var Config ChorEnv.
-From Qoreo.Expr Require Expr.
-From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Import Network.
-From Stdlib Require Import Morphisms (* for Proper *).
-
 Module Label := Choreography.Label.
 Module Choreography := Choreography.Choreography.
 
@@ -25,12 +19,15 @@ Import List.ListNotations.
 Open Scope list_scope.
 Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
-From Qoreo.Network Require Import Proofs.
+From Qoreo.Network Require Import Network EPP.
 
 Import ChorEnv.Notation.
 
-From Qoreo.Network Require Import Soundness.
 
+
+(*From Qoreo.Network Require Import Soundness.*)
+
+(*
 Lemma step_epp_eq : forall C T ρ l C' T' ρ',
     Choreography.step C T ρ l C' T' ρ' ->
     forall A,
@@ -74,23 +71,27 @@ Proof.
          then epp A0 C1 = epp A0 C2. *)
       admit.
 Admitted.
+*)
+
+#[global] Instance PairProper : Proper (Process.Equiv ==> Process.Equiv ==> Process.Equiv) Process.Pair.
+Admitted.
 
 Lemma completeness_local : forall G D T C tau,
     Choreography.WellTyped G D T C tau ->
     forall Θ ρ Θ' ρ' P' A,
-    Process.step (epp A C) (Label.Internal Θ ρ Θ' ρ') P' ->
+    Process.step (EPP.Process.epp A C) (Label.Internal Θ ρ Θ' ρ') P' ->
     Var.Map.Equal (T !! A) Θ ->
     ChorEnv.WellScoped T ρ ->
 
     (* one of two options: *)
-    (* either C -A-> C' such that [C']_A = P' *)
-    (* or C -l-> C' such that A ∉ l,
-           in which case [C']_A = [C]_A *)
+    (* either C -A-> C' such that [C']_A == P' *)
+    (* or C -eps-> C',
+           in which case [C']_A == [C]_A *)
     exists l C' T' ρ',
         Choreography.step C T ρ l C' T' ρ'
         /\ 
-        ((l = Label.Loc A /\ epp A C' = P')
-        \/ ~ Actor.FSet.In A (Label.actors l)).
+        ((l = Label.Loc A /\ Network.Process.Equiv (EPP.Process.epp A C') P')
+        \/ l = Label.Epsilon /\ Network.Process.Equiv (EPP.Process.epp A C) (EPP.Process.epp A C')).
 Proof.
     intros ? ? ? ? ? HWT.
     induction HWT;
@@ -99,25 +100,38 @@ Proof.
     * (* LetIn *)
       inversion Hstep; subst; clear Hstep.
       + (* LetInC *)
-        apply IHHWT1 in H9; auto.
+        rename H7 into HstepC1.
+        apply IHHWT1 in HstepC1; auto.
         2:{ admit (* true *). }
         2:{ admit (* true *). }
-        destruct H9 as [l [C1' [T' [ρ'' [Hstep IH]]]]].
+        destruct HstepC1 as [l [C1' [T' [ρ'' [Hstep IH]]]]].
         exists l.
         exists (Choreography.LetIn p C1' C2).
         exists T' (* not quite T', should be a subset *).
         exists  ρ''.
         split.
         { apply Choreography.LetInC; auto. admit (* almost *). }
-        destruct IH as [[Hl HP1'] | Hnin];
+        destruct IH as [[Hl HP1'] | [Heq Hequiv]];
           subst; auto.
+        {
+          left. split; auto.
+          simpl.
+          apply Process.CLetIn; auto; try reflexivity.
+        }
+        {
+          right. split; auto.
+          simpl.
+          apply Process.CLetIn; auto; try reflexivity.
+        }
 
       + (* LetInB *)
         (* By choreography progess (add well-typed assumption),
            either C1 is a value, or it can take a step.
-           If C1 is a value, then (LetIn p C1 C2 -> something)
-           Otherwise, (second case) it can take a step. 
+           If C1 is a value, then (LetIn p C1 C2 -> something via an epsilon rule.
+           Otherwise, suppose C1 -l-> C1'. Then it cannot be the case that A0 ∈ l because otherwise it would not be the case that 
+           [[C1]]_A0 is a value. Thus by the soundness lemma, [[C1]]_A0 == [[C1']]_A0
         *)
+      
         admit.
 
     * 
@@ -151,7 +165,9 @@ Proof.
         split.
         { apply Choreography.PairC1; auto. admit (* almost *). }
         simpl. 
-        destruct IH as [[? ?] | ?]; subst; auto.
+        destruct IH as [[? Hequiv] | [? Hequiv]]; subst; auto.
+        { left; split; auto. rewrite Hequiv. reflexivity. }
+        { right. split; auto. rewrite Hequiv. reflexivity. }
       + (* C2 *)
         admit (* same as C1 *).
 
@@ -228,10 +244,10 @@ Admitted.
 
 Lemma send_completeness : forall C A B v PA' PB' T ρ,
     A <> B ->
-    Process.step (epp A C) (Network.Label.Send v B) PA' ->
-    Process.step (epp B C) (Network.Label.Receive A v) PB' ->
+    Process.step (EPP.Process.epp A C) (Network.Label.Send v B) PA' ->
+    Process.step (EPP.Process.epp B C) (Network.Label.Receive A v) PB' ->
     exists C',
-        (forall D, epp D C' = if Actor.eq_dec D A then PA' else if Actor.eq_dec D B then PB' else epp D C)
+        (forall D, EPP.Process.epp D C' = if Actor.eq_dec D A then PA' else if Actor.eq_dec D B then PB' else EPP.Process.epp D C)
         /\ Choreography.step C T ρ (Choreography.Label.Send A v B) C' T ρ.
 Proof.
     induction C; intros A B v PA' PB' T ρ ? HstepA HstepB;
@@ -295,9 +311,9 @@ Theorem completeness : forall N T ρ l N' T' ρ',
     Network.step N T ρ l N' T' ρ' ->
 
     forall C,
-    EPP_N C N ->
+    EPP.Network.EPP_N C N ->
     (forall D, Actor.FSet.In D (Choreography.actors C) -> Actor.Map.In D N) ->
-    exists C', EPP_N C' N' /\
+    exists C', EPP.Network.EPP_N C' N' /\
                 Choreography.step C T ρ l C' T' ρ' /\
                 (forall D, Actor.FSet.In D (Choreography.actors C') -> Actor.Map.In D N').
 Proof.

@@ -69,7 +69,7 @@ Declare Scope example_scope.
     match τ with
     | Choreography.Typ.Local A _ =>
       do x ← fresh A ;;
-      ret (Choreography.Pattern.Var A x)
+      ret (Choreography.Pattern.Loc A (Expr.Pattern.Var x))
     | Choreography.Typ.Unit => ret (Choreography.Pattern.Unit)
     | Choreography.Typ.Tensor τ1 τ2 =>
       do p1 ← freshC τ1 ;;
@@ -84,7 +84,7 @@ Declare Scope example_scope.
     do C ← m ;;
     do x ← fresh A ;;
     do C' ← f x ;;
-    ret (Choreography.LetIn (Choreography.Pattern.Var A x) C C').
+    ret (Choreography.LetIn (Choreography.Pattern.Loc A (Expr.Pattern.Var x)) C C').
 
   Definition letbang (A : Actor.t)
                    (m : Qoreo Choreography.t)
@@ -93,7 +93,7 @@ Declare Scope example_scope.
     do C ← m ;;
     do x ← fresh A ;;
     do C' ← f x ;;
-    ret (Choreography.LetIn (Choreography.Pattern.Bang A x) C C').
+    ret (Choreography.LetIn (Choreography.Pattern.Loc A (Expr.Pattern.Bang x)) C C').
 
   Definition letpair (A1 A2 : Actor.t)
                    (m : Qoreo Choreography.t)
@@ -104,9 +104,11 @@ Declare Scope example_scope.
     do x2 ← fresh A2 ;;
     do C' ← f x1 x2 ;;
     let p := Choreography.Pattern.Pair
-                (Choreography.Pattern.Var A1 x1)
-                (Choreography.Pattern.Var A2 x2) in
+                (Choreography.Pattern.Loc A1 (Expr.Pattern.Var x1))
+                (Choreography.Pattern.Loc A2 (Expr.Pattern.Var x2))
+                in
     ret (Choreography.LetIn p C C').
+
   Definition letlocpair (A : Actor.t)
                    (m : Qoreo Choreography.t)
                    (f : Var.t -> Var.t -> Qoreo Choreography.t)
@@ -115,7 +117,7 @@ Declare Scope example_scope.
     do x1 ← fresh A ;;
     do x2 ← fresh A ;;
     do C' ← f x1 x2 ;;
-    let p := Choreography.Pattern.VarPair A x1 x2 in
+    let p := Choreography.Pattern.Loc A (Expr.Pattern.Pair (Expr.Pattern.Var x1) (Expr.Pattern.Var x2)) in
     ret (Choreography.LetIn p C C').
 
   (** Notation for monadic sequencing (similar to Haskell's do-notation). *)

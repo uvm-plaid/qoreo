@@ -47,42 +47,37 @@ Import Env.
 
 Module Pattern.
 
-  Fixpoint typecheck (p : Pattern.t) (tp : Typ.t)
+  
+  Fixpoint typecheck (G D : ChorEnv.t Expr.Typ.t) (p : Pattern.t) (tp : Typ.t)
             : option (ChorEnv.t Expr.Typ.t * ChorEnv.t Expr.Typ.t) :=
     match p, tp with
-    | Pattern.Var A x,
+    | Choreography.Pattern.Loc A p,
       Typ.Local A' tp' =>
       if Actor.eq_dec A A'
-      then Some (ChorEnv.empty, ChorEnv.add A x tp' ChorEnv.empty)
-      else None
-    | Pattern.Bang A x,
-      Typ.Local A' (Expr.Typ.BANG tp') =>
-      if Actor.eq_dec A A'
-      then Some (ChorEnv.add A x tp' ChorEnv.empty, ChorEnv.empty)
-      else None      
-
-    | Pattern.VarPair A x1 x2,
-      Typ.Local A' (Expr.Typ.Tensor tp1 tp2) =>
-      if Actor.eq_dec A A'
-      then if Var.eq_dec x1 x2
-      then None
-      else Some (ChorEnv.empty,
-                  ChorEnv.add A x2 tp2
-                  (ChorEnv.add A x1 tp1
-                  ChorEnv.empty))
-      else None
-    | Pattern.Unit, Typ.Unit =>
-      Some (ChorEnv.empty, ChorEnv.empty)
-    | Pattern.Pair p1 p2, Typ.Tensor tp1 tp2 =>
-      match typecheck p1 tp1, typecheck p2 tp2 with
-      | Some (G1,D1), Some (G2,D2) =>
-        match ceMerge G1 G2, ceMerge D1 D2 with
-        | Some G', Some D' => Some (G',D')
-        | _, _ => None
+      then 
+        match Expr.Typecheck.Pattern.typecheck (ChorEnv.find A G) (ChorEnv.find A D) p tp' with
+        | Some (ΓA,ΔA) => Some (Actor.Map.add A ΓA G, Actor.Map.add A ΔA D)
+        | None => None
         end
-      | _, _ => None
+      else None
+
+    | Pattern.Unit, Typ.Unit =>
+      Some (G, D)
+    | Pattern.Pair p1 p2, Typ.Tensor tp1 tp2 =>
+      match typecheck G D p1 tp1 with
+      | Some (G',D') => typecheck G' D' p2 tp2
+      | None => None
       end
+
     | _, _ => None
+    end.
+
+    (* Check if all the variables in p are disjoint from the environment D *)
+    Fixpoint disjoint (D : ChorEnv.t Expr.Typ.t) (p : Choreography.Pattern.t) : bool :=
+    match p with
+    | Pattern.Loc A p' => Expr.Typecheck.Pattern.disjoint (ChorEnv.find A D) p'
+    | Pattern.Unit => true
+    | Pattern.Pair p1 p2 => disjoint D p1 && disjoint D p2
     end.
 
 End Pattern.
@@ -104,22 +99,17 @@ Fixpoint typecheck (G D : ChorEnv.t Expr.Typ.t) (T : ChorEnv.t nat ) (C : Choreo
 
     match typecheck G D T C1 with
     | Some {| Df := D'; Tf := T'; tf := tp |} =>
-      match Pattern.typecheck p tp with
+      match Pattern.typecheck G D' p tp with
       | Some (G'', D'') =>
-        match ceMerge D' D'' with
-        | Some D''' =>
-           if ChorEnv.disjoint G G''
-           then
-             match typecheck (ChorEnv.concat G G'') D''' T' C2 with
-             | Some result =>
-               if ChorEnv.disjoint D'' result.(Df)
-               then Some result
-               else None
-             | None => None
-             end
-           else None
-        | _ => None
+        match typecheck G'' D'' T' C2 with
+        | Some result =>
+          (* check that none of the linear variables in p have remained unused *)
+          if Pattern.disjoint (Df result) p
+          then Some result
+          else None
+        | None => None
         end
+
       | _ => None
       end
     | _ => None
