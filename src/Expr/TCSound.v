@@ -800,3 +800,44 @@ Proof.
     + intros.
       unfold typecheck in H.
       fold typecheck in H.
+
+      destruct (typecheck G D T e1) eqn:He1TC.
+      {
+        destruct l as [Dl Tl tl] eqn:Hl.
+        destruct tl eqn:Htl.
+        discriminate. 
+        discriminate. 
+        discriminate. 
+        discriminate.
+        {
+          destruct (typecheck G Dl Tl e2) eqn:He2TC.
+          {
+            (* Note: this destruction oddly does not work if arguments are
+               included, i.e.; as (eqb t0_1 (tf l0)). *)
+            destruct eqb eqn:Hreteq.
+            {              
+              rewrite (typ_eqb_eq t0_1 (tf l0) Hreteq) in *.
+              inversion H; subst; simpl.
+              
+              destruct (IHe1 G D Dl T Tl (Lolli (tf l0) t) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+              destruct (IHe2 G Dl (Df l0) Tl (Tf l0) (tf l0) He2TC) as [ IHe2D [IHe2T IHe2WT] ].
+
+              split.
+              apply (submap_trans (Df l0) Dl D); auto.
+              split.
+              apply (submap_trans (Tf l0) Tl T); auto.
+
+              eapply WTApp.
+              eauto.
+              eauto.
+              apply submap_dominus; auto.
+              apply submap_dominus; auto.
+            }
+            discriminate.
+          }
+          discriminate.
+        }
+        discriminate.
+      }
+      discriminate.
+Qed.
