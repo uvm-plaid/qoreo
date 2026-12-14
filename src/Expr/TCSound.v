@@ -83,12 +83,56 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
+Definition typ_eq (t1 t2 : Typ.t) : Prop := t1 = t2.
+
 (* question: I think a reflection lemma is needed for type equality,
    see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
-    Expr.Typ.eqb t1 t2 = true -> t1 = t2.
+    Expr.Typ.eqb t1 t2 = true -> typ_eq t1 t2.
 Proof.
-Admitted.
+  intros.
+  dependent induction t1; try discriminate; try reflexivity.
+  (* destruct t2; try discriminate; try reflexivity. *)
+  
+  + unfold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+  
+  + unfold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+  
+  + unfold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+
+  + unfold eqb in H.
+    fold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+    destruct eqb eqn:eqb1 in H.
+    destruct eqb eqn:eqb2 in H.
+    rewrite (IHt1_1 t2_1 eqb1).
+    rewrite (IHt1_2 t2_2 eqb2).
+    reflexivity.
+    discriminate.
+    discriminate.
+
+  + unfold eqb in H.
+    fold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+    destruct eqb eqn:eqb1 in H.
+    destruct eqb eqn:eqb2 in H.
+    rewrite (IHt1_1 t2_1 eqb1).
+    rewrite (IHt1_2 t2_2 eqb2).
+    reflexivity.
+    discriminate.
+    discriminate.
+
+  + unfold eqb in H.
+    fold eqb in H.
+    destruct t2; try discriminate; try reflexivity.
+    destruct eqb eqn:eqb1 in H.
+    rewrite (IHt1 t2 eqb1).
+    reflexivity.
+    discriminate.
+Qed.
 
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
