@@ -92,8 +92,7 @@ Lemma typ_eqb_eq : forall t1 t2,
 Proof.
   intros.
   dependent induction t1; try discriminate; try reflexivity.
-  (* destruct t2; try discriminate; try reflexivity. *)
-  
+
   + unfold eqb in H.
     destruct t2; try discriminate; try reflexivity.
   
@@ -297,14 +296,7 @@ Proof.
     {
       (* question: nicer way to do this field deconstruction? *)
       destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl.
-
-      (* question: way to repeat tactic? *)
-      discriminate.
-      discriminate.
-      discriminate.
-      discriminate.
-      discriminate.
+      destruct tl eqn:Htl; try discriminate.
 
       destruct Map.find eqn:HxDl.
       { discriminate. }
@@ -363,7 +355,7 @@ Proof.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl.
+      destruct tl eqn:Htl; try discriminate.
       {
         destruct (typecheck G Dl Tl e2) eqn:He2TC.
         {
@@ -411,11 +403,6 @@ Proof.
         }
         { discriminate. }
       }
-      discriminate.
-      discriminate.
-      discriminate.
-      discriminate.
-      discriminate.
     }
     { discriminate. }
 
@@ -440,11 +427,7 @@ Proof.
     {
       (* question: nicer way to do this field deconstruction? *)
       destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl.
-
-      discriminate.
-      discriminate.
-
+      destruct tl eqn:Htl; try discriminate.
       {
         destruct (IHe1 G D Dl T Tl Typ.Unit He1TC) as [ IHe1D [IHe1T IHe1WT] ].
         destruct (IHe2 G Dl D' Tl T' t H) as [ IHe2D [IHe2T IHe2WT] ].
@@ -460,10 +443,6 @@ Proof.
           apply submap_dominus; auto.
         }
       }
-
-      discriminate.
-      discriminate.
-      discriminate.
     }
     discriminate.
 
@@ -505,12 +484,7 @@ Proof.
       { discriminate. }
       {
         destruct l as [Dl Tl tl] eqn:Hl.
-        destruct tl eqn:Htl.
-
-        discriminate.
-        discriminate.
-        discriminate.
-
+        destruct tl eqn:Htl; try discriminate.
         {
           destruct (Map.find x Dl) eqn:HxinDl.
           discriminate.
@@ -568,13 +542,9 @@ Proof.
 
           discriminate.
         }
-        discriminate.
-        discriminate.
       }
     }
-    destruct (FSet.MF.eq_dec x y).
-    discriminate.
-    discriminate.
+    destruct (FSet.MF.eq_dec x y); try discriminate.
     
   (* Case Meas *)
   + intros.
@@ -584,10 +554,7 @@ Proof.
     destruct (typecheck G D T e) eqn:HeTC.
     {
       destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl.
-
-      discriminate.
-
+      destruct tl eqn:Htl; try discriminate.
       {
         inversion H; subst; simpl.
 
@@ -599,13 +566,7 @@ Proof.
         auto.
         eapply WTMeas; auto.
       }
-
-      discriminate.
-      discriminate.
-      discriminate.
-      discriminate.
-    }
-    
+    }    
     discriminate.
 
     (* Case Qref *)
@@ -634,8 +595,7 @@ Proof.
       destruct (typecheck G D T e) eqn:HeTC.
       {
         destruct l as [Dl Tl tl] eqn:Hl.
-        destruct tl eqn:Htl.
-
+        destruct tl eqn:Htl; try discriminate.        
         {
           inversion H; subst; simpl.
 
@@ -649,12 +609,6 @@ Proof.
           apply WTNew.
           auto.
         }
-
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
       }
       discriminate.
 
@@ -665,13 +619,9 @@ Proof.
       destruct (typecheck G D T e) eqn:HeTC.
       {
         destruct l as [Dl Tl tl] eqn:Hl.
-        destruct tl eqn:Htl.
-        { discriminate. }
+        destruct tl eqn:Htl; try discriminate.
+        destruct (type_of_unitary U) eqn:HU; try discriminate.
 
-        destruct (type_of_unitary U) eqn:HU.
-          
-        discriminate.
-        
         {
           inversion H; subst; simpl.
           destruct (IHe G D D' T T' QUBIT HeTC) as [ IHeD [IHeT IHeWT] ].
@@ -684,29 +634,16 @@ Proof.
           auto.
           auto.
         }
-        
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
 
-        destruct t0_1.
-        discriminate.
+        destruct t0_1; try discriminate.
 
-        destruct t0_2.
-        discriminate.
+        destruct t0_2; try discriminate.
 
-        destruct (type_of_unitary U) eqn:HU.
-        discriminate.
-        discriminate.
-        discriminate.
+        destruct (type_of_unitary U) eqn:HU; try discriminate.
 
-        destruct t0_1.
-        discriminate.
+        destruct t0_1; try discriminate.
 
-        destruct t0_2.
-        discriminate.
+        destruct t0_2; try discriminate.
 
         inversion H; subst; simpl.
         destruct (IHe G D D' T T' (Tensor QUBIT QUBIT) HeTC) as [ IHeD [IHeT IHeWT] ].
@@ -719,27 +656,6 @@ Proof.
         eapply WTUnitary.
         auto.
         auto.
-
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
-        discriminate.
       }
       discriminate.
 
@@ -848,11 +764,7 @@ Proof.
       destruct (typecheck G D T e1) eqn:He1TC.
       {
         destruct l as [Dl Tl tl] eqn:Hl.
-        destruct tl eqn:Htl.
-        discriminate. 
-        discriminate. 
-        discriminate. 
-        discriminate.
+        destruct tl eqn:Htl; try discriminate.
         {
           destruct (typecheck G Dl Tl e2) eqn:He2TC.
           {
@@ -881,7 +793,6 @@ Proof.
           }
           discriminate.
         }
-        discriminate.
       }
       discriminate.
 Qed.
