@@ -770,4 +770,27 @@ Proof.
                 split. 
                 { apply submap_refl. }
                 {
-                  
+                  destruct (IHe
+                              (Map.add f (Lolli (BANG t1) t2) (Map.add x t1 G))
+                              D' (Df l) T' (Tf l) (tf l) HeTC) as [ IHeD [IHeT IHeWT] ].
+
+                  rewrite (submap_dom_eq (Df l) D' IHeD HeqcheckD) in *.
+                  rewrite (submap_dom_eq (Tf l) T' IHeT HeqcheckT) in *.
+                  rewrite (typ_eqb_eq (tf l) t2 Heqcheckt) in *.
+
+                  eapply WTFix.
+                  auto.
+                  apply dominus_self.
+                  apply dominus_self.
+                  auto.
+                }
+              }
+              simpl in H; discriminate.
+            }
+            simpl in H; discriminate.
+          }
+          simpl in H; discriminate.
+        }
+        discriminate.
+      }
+      
