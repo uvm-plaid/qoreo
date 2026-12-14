@@ -5,7 +5,7 @@ Import List.ListNotations.
 Open Scope list_scope.
 Open Scope string_scope.
 
-From Qoreo Require Base.Var Base.Config Expr.Expr Choreography.Choreography Network.Network.
+From Qoreo Require Base.Var Base.Config Expr.Expr Choreography.Choreography Network.Network Network.EPP.
 Import Config.
 Import Choreography.
 
@@ -149,7 +149,7 @@ Fixpoint add_actor (a : Actor.t) (xs : list Actor.t) : list Actor.t :=
 Module Process := Network.Process.
 Fixpoint classical_peers (P : Process.t) : Actor.FSet.t :=
   match P with
-  | Process.Ret _ | Process.Unit | Process.EPR _ =>
+  | Process.Ret _ | Process.EPR _ =>
     Actor.FSet.empty
   | Process.LetIn _ P1 P2 | Process.Pair P1 P2 =>
     Actor.FSet.union (classical_peers P1) (classical_peers P2)
@@ -167,7 +167,7 @@ Fixpoint classical_peers (P : Process.t) : Actor.FSet.t :=
 Fixpoint epr_peers (P : Network.Process.t) : Actor.FSet.t :=
   match P with
   | Process.EPR B => Actor.FSet.singleton B
-  | Process.Ret _ | Process.Unit
+  | Process.Ret _ 
   | Process.Send _ _ | Process.Receive _ =>
     Actor.FSet.empty
   | Process.LetIn _ P1 P2 | Process.Pair P1 P2
@@ -286,7 +286,6 @@ Module ProcessBody.
   Fixpoint pbody_of_process (P : Process.t) : pbody :=
     match P with
     | Process.Ret e => bRet (eRet e)
-    | Process.Unit => bRet eUnit
     | Process.Pair P1 P2 =>
       bPair (pbody_of_process P1) (pbody_of_process P2)
     | Process.Send e A => bRet (eSend e A)
@@ -341,10 +340,10 @@ Definition render_app (b : Backend) (self : Actor.t) (P : Network.Process.t) : s
     in
     List.filter f xs.
 
-  Definition render_party (b : Backend) (choreo : Choreography.t)
+    Definition render_party (b : Backend) (choreo : Choreography.t)
                           (p : Actor.t)
     : option AppFile.t :=
-    match Network.epp p choreo with
+    match EPP.Process.epp p choreo with
     | proc =>
         Some {| AppFile.party := p;
                 AppFile.source := render_app b p proc

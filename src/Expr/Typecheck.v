@@ -7,6 +7,47 @@ Export Var.Map.Tactics.
 
 Structure ltp := { Df : Var.Map.t Typ.t; Tf : Var.Map.t nat; tf : Expr.Typ.t }.
 
+
+Module Pattern.
+
+  Fixpoint typecheck (G D : Var.Map.t Expr.Typ.t) (p : Expr.Pattern.t) (tp : Typ.t)
+            : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
+    match p, tp with
+    | Expr.Pattern.Var x, _ =>
+      match Var.Map.find x D with
+      | Some _ => None
+      | _      => Some (Var.Map.remove x G, Var.Map.add x tp D)
+      end
+    | Expr.Pattern.Bang x, Expr.Typ.BANG tp' =>
+      match Var.Map.find x D with
+      | Some _ => None
+      | _      => Some (Var.Map.add x tp' G, D)
+      end
+    | Expr.Pattern.Unit, Expr.Typ.Unit => Some (G, D)
+
+    | Expr.Pattern.Pair p1 p2, Expr.Typ.Tensor tp1 tp2 =>
+      match typecheck G D p1 tp1 with
+      | None => None
+      | Some (G',D') => typecheck G' D' p2 tp2
+      end
+    | _, _ => None
+    end.
+
+    (* Check if all the linear variables in p are disjoint from the environment D *)
+    Fixpoint disjoint (D : Var.Map.t Expr.Typ.t) (p : Pattern.t) : bool :=
+    match p with
+    | Pattern.Var x =>
+        match Var.Map.find x D with
+        | Some _ => false
+        | None => true
+        end
+    | Pattern.Bang _ => true
+    | Pattern.Unit => true
+    | Pattern.Pair p1 p2 => disjoint D p1 && disjoint D p2
+    end.
+
+End Pattern.
+
 (*
   Invariants:
    - Var.Map.find x (Var.Map.remove x D) = None
@@ -59,38 +100,24 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
           then Some {| Df := D; Tf := T; tf := BANG ltp.(tf) |}
           else None
       end
-  | LetIn x e1 e2 =>
-      match typecheck G D T e1 with
-      | None => None
-      | Some ltp1 =>
-          match Var.Map.find x ltp1.(Df) with
-          | Some _ => None
-          | None =>
-              match typecheck (Var.Map.remove x G) (Var.Map.add x ltp1.(tf) ltp1.(Df)) ltp1.(Tf) e2 with
-              | None => None
-              | Some ltp2 =>
-                  match Var.Map.find x ltp2.(Df) with
-                  | Some _ => None
-                  | None => Some ltp2
-                  end
-              end
-          end
-      end
-  | LetUnit e1 e2 =>
-      match typecheck G D T e1 with
-      | Some {| Df := D1; Tf := T1; tf := Typ.Unit |} =>
-        typecheck G D1 T1 e2
+
+  | LetIn p e1 e2 =>
+    match typecheck G D T e1 with
+    | Some {| Df := D'; Tf := T'; tf := tp |} =>
+      match Pattern.typecheck G D' p tp with
+      | Some (G'', D'') =>
+        match typecheck G'' D'' T' e2 with
+        | Some result =>
+          (* check that none of the linear variables in p have remained unused *)
+          if Pattern.disjoint (Df result) p 
+          then Some result
+          else None
+        | None => None
+        end
       | _ => None
       end
-  | LetBang x e1 e2 =>
-      match typecheck G D T e1 with
-      | Some {| Df := D1; Tf := T1; tf := BANG t |}  =>
-          match Var.Map.find x D1 with
-          | Some _ => None
-          | None => typecheck (Var.Map.add x t G) D1 T1 e2 
-          end
-      | _ => None
-      end
+    | _ => None
+    end
   | If e1 e2 e3 =>
       match typecheck G D T e1 with
       | Some {| Df := D1; Tf := T1; tf := BIT |} =>
@@ -114,26 +141,6 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
           | None => None
           | Some ltp2 => Some {| Df := ltp2.(Df); Tf := ltp2.(Tf); tf := Tensor ltp1.(tf) ltp2.(tf) |}
           end
-      end
-  | LetPair x y e1 e2 =>
-      if Var.eq_dec x y then None else
-      match typecheck G D T e1 with
-      | Some {| Df := D1; Tf := T1; tf := Tensor t1 t2 |} =>
-          match Var.Map.find x D1, Var.Map.find y D1 with
-          | None, None =>
-              match typecheck
-                      (Var.Map.remove x (Var.Map.remove y G))
-                      (Var.Map.add x t1 (Var.Map.add y t2 D1)) T1 e2 with
-              | Some ltp2 =>   
-                  match Var.Map.find x ltp2.(Df), Var.Map.find y ltp2.(Df)  with
-                  | None, None => Some ltp2
-                  | _, _ => None
-                  end
-              | _ => None
-              end
-          | _, _ => None
-          end
-      | _ => None
       end
   | App e1 e2 =>
       match typecheck G D T e1 with

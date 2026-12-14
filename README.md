@@ -46,6 +46,34 @@ The main Rocq components are:
 
 The code-generation pipeline uses the shared driver in `ocaml/generate_apps.ml`, the writer in `ocaml/write_apps.ml`, and the runtime modules in `python/`.
 
+## Writing choreographies
+
+Qoreo programs use a small state monad and the choreographic notations defined in
+`src/Choreography/Notation.v`. Extract the completed choreography with `run`:
+
+```rocq
+Definition example : Qoreo unit :=
+  LET  coin @ "alice" ← "alice" [- Unitary H (New (Bit false)) -] ;;
+  LET! a    @ "alice" ← "alice" [- Meas coin -] ;;
+  ret ().
+
+Definition checked_example :=
+  Typecheck.toplevel_typecheck ChorEnv.empty (run example).
+```
+
+The notation declarations are:
+
+* `A [- e -]` evaluates expression `e` locally at actor `A`.
+* `LET x @ A ← C ;;` binds a linear result of choreography `C` as `x` at actor `A`.
+* `LET! x @ A ← C ;;` binds a banged (non-linear) result as `x` at actor `A`.
+* `LET (x @ A, y @ B) ← C ;;` destructures a tensor result into linear bindings at two actors.
+* `LET@ (x, y) @ A ← C ;;` destructures a pair returned by actor `A` into two local linear bindings.
+* `do x ← m ;;` and `do (x, y) ← m ;;` are the lower-level monadic sequencing notations.
+
+For example, B92 uses `LET coin @ Alice` for a local linear qubit and `LET! a @ Alice`
+for a measured classical bit. It also uses `LET (ad1 @ "alice", bd1 @ "bob")` to split
+a pair of values across two actors.
+
 
 # Contributing to the repository
 
