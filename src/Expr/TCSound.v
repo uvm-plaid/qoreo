@@ -58,8 +58,15 @@ Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
 Proof.
 Admitted.
 
+(* Jennifer: The next two lemmas can't be used for rewriting using Var.Map.Equal...
+   if you replace (m1 = m2) with (Var.Map.Equal m1 m2) using them for rewrite will
+   fail with errors like:
+
+      Error: Found no subterm matching "Map.find (elt:=Typ.t) ?M5063 (Df l)" in IHeWT.
+
+   Search for "Jennifer" to find a failure point. *)   
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
-    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
+    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2. 
 (* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
                               dominus_add_comm but not here? *)            
 Proof.                          
@@ -272,6 +279,8 @@ Proof.
         eapply WTBang.
         destruct (IHe G D' (Df l) T' (Tf l) (tf l) HeTC)  as [ IHeD [IHeT IHeWT] ].
         {
+          (* Jennifer: here is an instance of rewriting that fails if Var.Map.Equal
+             is used instead of = in submap_dom_eq. *)
           rewrite (submap_dom_eq (Df l) D' IHeD HdomeqD) in IHeWT. (* question: see submap_dom_eq *)
           rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. (* question: see submap_dom_eq *)
           auto.
