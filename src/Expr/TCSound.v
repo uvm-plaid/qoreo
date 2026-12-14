@@ -375,7 +375,7 @@ Proof.
               (* question: both the following use = *)
               rewrite <- (submap_both_dom_eq D' (Df l1) Dl IHe2D IHe3D HDdom) in *. 
               rewrite <- (submap_both_dom_eq T' (Tf l1) Tl IHe2T IHe3T HTdom) in *.
-              (* question: the following uses hacked type equality *)
+
               rewrite <- (typ_eqb_eq t (tf l1) Hisbit) in *.
               
               split.
