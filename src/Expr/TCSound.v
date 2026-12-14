@@ -8,7 +8,7 @@ Export Var.Map.Tactics.
 
 Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
 
-Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m1 m2) m2.
+Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m2 m1) m1.
 
 Lemma submap_trans : forall {X} (m1 m2 m3 : Var.Map.t X),
     submap m1 m2 -> submap m2 m3 -> submap m1 m3.
@@ -83,8 +83,7 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-(* question: I think a reflection lemma is needed for type equality,
-   see, e.g., the If, Fix, App cases. *)
+(* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
     Expr.Typ.eqb t1 t2 = true -> t1 = t2. (* typ_eq t1 t2. *)
 Proof.
@@ -180,8 +179,7 @@ Proof.
 
   (* Case LetIn *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H. (* question: nicer way to do this? *)
+    simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       destruct (Var.Map.find x (Df l)) eqn:Hxinl.
@@ -254,8 +252,7 @@ Proof.
 
   (* Case Bang *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     destruct (typecheck G D T e) eqn:HeTC.
     {
       destruct (Var.Map.domain_eqb (Df l) D && Var.Map.domain_eqb (Tf l) T) eqn:Hdomeq.
@@ -288,8 +285,7 @@ Proof.
 
   (* Case LetBang *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       (* question: nicer way to do this field deconstruction? *)
@@ -347,8 +343,7 @@ Proof.
 
   (* Case If *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     
     destruct (typecheck G D T e1) eqn:He1TC.
     {
@@ -419,8 +414,7 @@ Proof.
 
   (* Case LetUnit *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       (* question: nicer way to do this field deconstruction? *)
@@ -446,8 +440,7 @@ Proof.
 
   (* Case Pair *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
 
     destruct (typecheck G D T e1) eqn:He1TC.
     {
@@ -474,8 +467,7 @@ Proof.
 
   (* Case LetPair *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
       destruct (FSet.MF.eq_dec x y) eqn:Hxeqy.
@@ -546,8 +538,7 @@ Proof.
     
   (* Case Meas *)
   + intros.
-    unfold typecheck in H.
-    fold typecheck in H.
+    simpl in H.
     
     destruct (typecheck G D T e) eqn:HeTC.
     {
@@ -588,8 +579,7 @@ Proof.
 
     (* Case New *)
     + intros.
-      unfold typecheck in H.
-      fold typecheck in H.
+      simpl in H.
       destruct (typecheck G D T e) eqn:HeTC.
       {
         destruct l as [Dl Tl tl] eqn:Hl.
@@ -612,8 +602,7 @@ Proof.
 
     (* Case Unitary *)
     + intros.
-      unfold typecheck in H.
-      fold typecheck in H.
+      simpl in H.
       destruct (typecheck G D T e) eqn:HeTC.
       {
         destruct l as [Dl Tl tl] eqn:Hl.
@@ -659,8 +648,7 @@ Proof.
 
     (* Case Lambda *)
     + intros.
-      unfold typecheck in H.
-      fold typecheck in H.
+      simpl in H.
 
       destruct (Map.find x D) eqn:HxinD.
       { discriminate. }
@@ -707,9 +695,8 @@ Proof.
         
     (* Case Fix *)
     + intros.
-      unfold typecheck in H.
-      fold typecheck in H.
-
+      simpl in H.
+      
       destruct (FSet.MF.eq_dec f x) eqn:Hxeqy.
       { discriminate. }
       {
@@ -756,8 +743,7 @@ Proof.
       
     (* Case App *)
     + intros.
-      unfold typecheck in H.
-      fold typecheck in H.
+      simpl in H.
 
       destruct (typecheck G D T e1) eqn:He1TC.
       {
