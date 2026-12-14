@@ -84,7 +84,7 @@ Proof.
 Admitted.
 
 (* question: I think a reflection lemma is needed for type equality,
-   see, e.g., the If case. *)
+   see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
     Expr.Typ.eqb t1 t2 = true -> t1 = t2.
 Proof.
@@ -745,3 +745,29 @@ Proof.
           }
         }
         discriminate.
+      }
+        
+    (* Case Fix *)
+    + intros.
+      unfold typecheck in H.
+      fold typecheck in H.
+
+      destruct (FSet.MF.eq_dec f x) eqn:Hxeqy.
+      { discriminate. }
+      {
+        destruct (typecheck (Map.add f (Lolli (BANG t1) t2) (Map.add x t1 G)) D T e) eqn:HeTC.
+        {
+          destruct Map.domain_eqb eqn:HeqcheckD in H.
+          {
+            destruct Map.domain_eqb eqn:HeqcheckT in H.
+            {
+              destruct eqb eqn:Heqcheckt in H.
+              {
+                simpl in H.
+                inversion H; subst; simpl.
+                split.
+                { apply submap_refl. }
+                split. 
+                { apply submap_refl. }
+                {
+                  
