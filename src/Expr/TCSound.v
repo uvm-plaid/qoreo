@@ -83,12 +83,10 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
 Proof.
 Admitted.
 
-Definition typ_eq (t1 t2 : Typ.t) : Prop := t1 = t2.
-
 (* question: I think a reflection lemma is needed for type equality,
    see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
-    Expr.Typ.eqb t1 t2 = true -> typ_eq t1 t2.
+    Expr.Typ.eqb t1 t2 = true -> t1 = t2. (* typ_eq t1 t2. *)
 Proof.
   intros.
   dependent induction t1; try discriminate; try reflexivity.
