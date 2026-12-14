@@ -156,7 +156,10 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
           | Some ltp =>
               match Var.Map.find x ltp.(Df) with
               | Some _ => None
-              | None => Some ltp
+              (* question: correct fix? *)
+              (* | None => Some ltp *)
+              | None =>
+                  Some {| Df := (Df ltp); Tf := (Tf ltp); tf := Lolli t (tf ltp) |}       
               end
           end
       | _ => None
@@ -165,12 +168,14 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
       if Var.eq_dec f x then None else
         match typecheck (Var.Map.add f (Lolli (BANG t1) t2) (Var.Map.add x t1 G)) D T e with
         | None => None
-        | Some  {| Df := D'; Tf := T'; tf := t2' |} as sltp =>
+        | Some  {| Df := D'; Tf := T'; tf := t2' |} =>
             if
               Var.Map.domain_eqb D' D &&
                 Var.Map.domain_eqb T' T &&
-                Typ.eqb t2' t2                                              
-            then sltp else None
+                Typ.eqb t2' t2
+            (* question: correct fix? *)
+            (* then sltp else None *)
+            then Some {| Df := D; Tf := T; tf := Lolli (BANG t1) t2|} else None
         end
   end.
 

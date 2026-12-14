@@ -698,6 +698,50 @@ Proof.
         discriminate.
       }
       discriminate.
-        
-          
-          
+
+    (* Case Lambda *)
+    + intros.
+      unfold typecheck in H.
+      fold typecheck in H.
+
+      destruct (Map.find x D) eqn:HxinD.
+      { discriminate. }
+      {
+        destruct (typecheck (Map.remove x G) (Map.add x t D) T e) eqn:HeTC.
+        {
+          destruct (Map.find x (Df l)) eqn:Hxinl.
+          { discriminate. }
+          {
+            inversion H; subst; simpl.
+
+            destruct (IHe
+                        (Map.remove x G)
+                        (Map.add x t D)
+                        (Df l)
+                        T
+                        (Tf l)
+                        (tf l)
+                        HeTC
+                     )  as [ IHeD [IHeT IHeWT] ].
+
+            split.
+            {
+              apply (submap_add (Df l) D x t); auto.
+              apply none_nmaps; auto.
+            }
+            split.
+            { auto. }
+            {
+              eapply WTLambda.
+              {
+                apply dominus_nin; auto.
+                apply none_nmaps; auto.
+              }
+              { 
+                rewrite (dominus_add_comm D (Df l) x t (none_nmaps (Df l) x Hxinl)) in IHeWT.
+                auto.
+              }
+            }
+          }
+        }
+        discriminate.
