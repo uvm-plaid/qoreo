@@ -5,8 +5,17 @@ From QuantumLib Require Export Matrix Pad Quantum.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
+From Stdlib Require Import Morphisms Setoid.
 
 Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
+
+Global Instance dominus_proper {X} :
+  Proper (Var.Map.Equal ==> Var.Map.Equal ==> Var.Map.Equal) (@dominus X).
+Proof.
+  intros m1 m1' Hm1 m2 m2' Hm2.
+  unfold dominus.
+  rewrite Hm1, Hm2. reflexivity.
+Qed.
 
 Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m2 m1) m1.
 
@@ -58,56 +67,13 @@ Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
 Proof.
 Admitted.
 
-(* Jennifer: The next two lemmas can't be used for rewriting using
-  Var.Map.Equal...  if you replace (m1 = m2) with (Var.Map.Equal m1
-  m2), using them for rewrite will fail with errors like:
-
-      Error: Found no subterm matching "Map.find (elt:=Typ.t) ?M5063
-      (Df l)" in IHeWT.
-
-  Search for "Jennifer (fail)" to find a failure point.
-
-  Note 1: referring to FSets.FMapList, which is what I think underlies
-  Var.Map, I see the following definition of Equal:
-
-      Definition Equal m m' := forall y, find y m = find y m'.
-
-  This perhaps sheds some light on the above Error message?
-
-  Note 2: Gemini says:
-
-       This error means Rocq unfolded Map.Equal into forall y,
-       Map.find y (Df l) = Map.find y ... instead of using the Setoid
-       morphism, and then failed to find Map.find in IHeWT.
-
-       Why This Happens
-
-       1. Unfolded Equal: When no Proper instance exists for the
-       predicate containing Df l in IHeWT, rewrite H falls back to unfolding
-       the definition of Map.Equal, which turns H into a Map.find equality.
-
-       2. Missing Proper Instance: IHeWT likely contains a custom inductive
-       predicate or function (e.g., a typing judgment has_type (Df l) e T)
-       that does not have a registered Proper instance respecting Map.Equal.
-
-  So, one would conclude that we need Propers for both WellTyped and
-  dominus... however, we can rewrite with dominus_add_com (which uses
-  Var.Map.Equal) within WellTyped-- see "Jennifer (success)" tag below
-  to find an instance where this works. However this latter success case
-  is not within a dominus, so maybe this means only dominus needs a
-  Proper instance?
- *)    
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
-    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
+    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> Var.Map.Equal m1 m2.
 Proof.
 Admitted.
-(* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
-                              dominus_add_comm but not here? *)            
 
 Lemma submap_both_dom_eq : forall {X} (m1 m2 m3: Var.Map.t X),
-    submap m1 m3 -> submap m2 m3 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
-(* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
-                              dominus_add_comm but not here? *)                   
+    submap m1 m3 -> submap m2 m3 -> Var.Map.domain_eqb m1 m2 = true -> Var.Map.Equal m1 m2.
 Proof.                          
 Admitted.
 
@@ -313,10 +279,8 @@ Proof.
         eapply WTBang.
         destruct (IHe G D' (Df l) T' (Tf l) (tf l) HeTC)  as [ IHeD [IHeT IHeWT] ].
         {
-          (* Jennifer (fail): here is an instance of rewriting that fails if Var.Map.Equal
-             is used instead of = in submap_dom_eq. *)
-          rewrite (submap_dom_eq (Df l) D' IHeD HdomeqD) in IHeWT. (* question: see submap_dom_eq *)
-          rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. (* question: see submap_dom_eq *)
+          rewrite (submap_dom_eq (Df l) D' IHeD HdomeqD) in IHeWT. 
+          rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. 
           auto.
         }
         { apply dominus_self. }
@@ -410,7 +374,6 @@ Proof.
               apply Bool.andb_true_iff in Htmp.
               destruct Htmp as [ HDdom HTdom ].
 
-              (* question: both the following use = *)
               rewrite <- (submap_both_dom_eq D' (Df l1) Dl IHe2D IHe3D HDdom) in *. 
               rewrite <- (submap_both_dom_eq T' (Tf l1) Tl IHe2T IHe3T HTdom) in *.
 
