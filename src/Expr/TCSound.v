@@ -7,7 +7,9 @@ From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
 From Stdlib Require Import Morphisms Setoid.
 
-Definition dominus {X} (m1 m2 : Var.Map.t X) := (Var.Map.setminus (Var.Map.domain m2) m1).
+
+Definition dominus {X} (m1 m2 : Var.Map.t X) :=
+  (Var.Map.setminus (Var.Map.domain m2) m1).
 
 Global Instance dominus_proper {X} :
   Proper (Var.Map.Equal ==> Var.Map.Equal ==> Var.Map.Equal) (@dominus X).
@@ -17,65 +19,361 @@ Proof.
   rewrite Hm1, Hm2. reflexivity.
 Qed.
 
-Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m2 m1) m1.
+
+(*Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m2 m1) m1.*)
+Definition submap {X} (m1 m2 : Var.Map.t X) :=
+  forall x v, Var.Map.MapsTo x v m1 ->
+              Var.Map.MapsTo x v m2.
 
 Lemma submap_trans : forall {X} (m1 m2 m3 : Var.Map.t X),
     submap m1 m2 -> submap m2 m3 -> submap m1 m3.
 Proof.
-Admitted.
+  intros ? m1 m2 m3 H H';
+    unfold submap in *.
+  intros x v Hmapsto1.
+  apply H'.
+  apply H.
+  auto.
+Qed.
+
 
 Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
-Admitted.
+  intros X m.
+  unfold dominus.
+  apply Map.Proofs.Empty_find.
+  intros x.
+  rewrite Map.FSetProofs.find_setminus.
+  destruct (Map.FSetProofs.in_dec x (Map.domain m)) as [Hin|Hnot].
+  - reflexivity.
+  - destruct (Map.M.find x m) as [v|] eqn:Hfind.
+    + exfalso. apply Hnot. apply Map.Proofs.domain_In.
+      exists v. apply Map.M.find_2. exact Hfind.
+    + reflexivity.
+Qed.
+
 
 Lemma submap_refl : forall {X} (m : Var.Map.t X), submap m m.
 Proof.
-  intros.
-  unfold submap.
-  rewrite (Var.Map.Proofs.empty_map_equal (dominus m m) (dominus_self m)).
-  apply Var.Map.Proofs.partition_empty_l; auto.
+  intros X m x v H; auto.
 Qed.
 
-Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
-    Var.Map.MapsTo x t m -> Var.Map.Singleton x t (dominus m (Var.Map.remove x m)).
+Global Instance submap_proper {X} :
+  Proper (Var.Map.Equal ==> Var.Map.Equal ==> iff) (@submap X).
 Proof.
-Admitted.
+  intros m1 m1' H1 m2 m2' H2.
+  unfold submap.
+  split; intros H x v Hmapsto.
+  * rewrite <- H2. apply H. rewrite H1. auto.
+  * rewrite H2. apply H. rewrite <- H1. auto.
+Qed.
+
+
+Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
+    Var.Map.MapsTo x t m ->
+    Var.Map.Singleton x t (dominus m (Var.Map.remove x m)).
+Proof.
+  intros X m x t Hmapsto.
+  intros z.
+  unfold dominus.
+  autorewrite with var_db.
+  destruct (Var.Map.FSetProofs.in_dec z (Map.domain (Map.remove x m)))
+      as [Hin | Hin];
+      rewrite Map.Proofs.domain_In in Hin.
+  { Var.simplify. }
+  Var.Map.Tactics.compare x z.
+  {
+    Var.solve.
+  }
+  {
+      Var.simplify.
+      destruct (Var.Map.find z m) eqn:Hfind; auto.
+      exfalso.
+      apply Hin.
+      split; auto.
+      Var.solve.
+  }
+Qed.
 
 Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
     Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). 
 Proof.
-Admitted.
+  intros X m1 m2 x t Hin.
+  unfold dominus.
+  apply (proj2 (Map.Properties.F.Equal_mapsto_iff _ _)).
+  intros y v.
+  split; intro H.
+  - apply
+      (proj1 (Map.FSetProofs.setminus_mapsto_iff y v (Map.domain m2)
+        (Map.add x t m1))) in H.
+    destruct H as [Hnot Hmap].
+    apply (proj1 (Map.Properties.F.add_mapsto_iff m1 x y t v)) in Hmap.
+    apply
+      (proj2
+        (Map.Properties.F.add_mapsto_iff
+          (Map.setminus (Map.domain m2) m1) x y t v)).
+    destruct Hmap as [[Heq Hval] | [Hneq Hmap]].
+    + left. split; assumption.
+    + right. split; [exact Hneq|].
+      apply
+        (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+          (Map.domain m2) m1)).
+      split; assumption.
+  - apply
+      (proj1
+        (Map.Properties.F.add_mapsto_iff
+          (Map.setminus (Map.domain m2) m1) x y t v)) in H.
+    destruct H as [[Heq Hval] | [Hneq Hmap]].
+    + subst y. subst v.
+      apply
+        (proj2 (Map.FSetProofs.setminus_mapsto_iff x t
+          (Map.domain m2) (Map.add x t m1))).
+      split.
+      * intro HIn. apply Hin.
+        apply (proj1 (Map.Proofs.domain_In X x m2)). exact HIn.
+      * apply Map.M.add_1. reflexivity.
+    + apply
+        (proj1 (Map.FSetProofs.setminus_mapsto_iff y v
+          (Map.domain m2) m1)) in Hmap.
+      destruct Hmap as [Hnot Hmap].
+      apply
+        (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+          (Map.domain m2) (Map.add x t m1))).
+      split; [exact Hnot|].
+      apply Map.M.add_2; assumption.
+Qed.
+
 
 Lemma submap_remove : forall {X} (m : Var.Map.t X) x, submap (Var.Map.remove x m) m. 
 Proof.
-Admitted.
+  intros X m x y v H.
+  Var.simplify.
+Qed.
 
 Lemma submap_add : forall {X} (m1 m2 : Var.Map.t X) x t,
      ~ Var.Map.In x m1 -> submap m1 (Var.Map.add x t m2) -> submap m1 m2.
 Proof.
-Admitted.
+  intros X m1 m2 x v Hin Hsub y v' Hy.
+  (*
+    x ∉ m1
+    m1 ⊆ m2,x↦t
+    WTS m1 ⊆ m2
+  *)
+  assert (Hy' : Var.Map.MapsTo y v' (Var.Map.add x v m2)).
+  { apply Hsub; auto. }
+  Var.simplify.
+  destruct Hy' as [[? ?] | [? Hy']]; subst; auto.
+  {
+    (* contradiction *)
+    exfalso.
+    apply Hin.
+    exists v'. auto.
+  }
+Qed.
+
 
 Lemma dominus_nin : forall {X} (m1 m2 : Var.Map.t X) x,
     ~ Var.Map.In x m1 -> ~ Var.Map.In x (dominus m1 m2).
 Proof.
-Admitted.  
+  intros X m1 m2 x Hnot Hin.
+  unfold dominus in Hin.
+  destruct Hin as [v Hmap].
+  apply
+    (proj1 (Map.FSetProofs.setminus_mapsto_iff x v (Map.domain m2) m1))
+    in Hmap.
+  destruct Hmap as [_ Hmap].
+  apply Hnot. exists v. exact Hmap.
+Qed.
 
 Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
     submap m1 m2 -> submap m2 m3 ->
     Var.Map.Partition (dominus m3 m1) (dominus m3 m2) (dominus m2 m1).
 Proof.
-Admitted.
+  intros X m1 m2 m3 H12 H23.
+  unfold submap in H12, H23.
+  unfold dominus.
+  unfold Map.Partition, Map.Properties.Partition.
+  split.
+  - apply (proj2 (Map.Properties.Disjoint_alt _ _)).
+    intros y v3 v2 Hleft Hright.
+    apply
+      (proj1 (Map.FSetProofs.setminus_mapsto_iff y v3
+        (Map.domain m2) m3)) in Hleft.
+    apply
+      (proj1 (Map.FSetProofs.setminus_mapsto_iff y v2
+        (Map.domain m1) m2)) in Hright.
+    destruct Hleft as [Hnot2 _].
+    destruct Hright as [_ Hmap2].
+    apply Hnot2.
+    apply (proj2 (Map.Proofs.domain_In X y m2)).
+    exists v2. exact Hmap2.
+  - intros y v.
+    split; intro H.
+    + apply
+        (proj1 (Map.FSetProofs.setminus_mapsto_iff y v
+          (Map.domain m1) m3)) in H.
+      destruct H as [Hnot1 Hmap3].
+      destruct (Map.FSetProofs.in_dec y (Map.domain m2))
+        as [Hin2|Hnot2].
+      * right.
+        apply
+          (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m1) m2)).
+        split; [exact Hnot1|].
+        apply (proj1 (Map.Proofs.domain_In X y m2)) in Hin2.
+        destruct Hin2 as [v2 Hmap2].
+        pose proof (H23 y v2 Hmap2) as Hmap3'.
+        assert (v2 = v) by
+          (eapply Map.Properties.F.MapsTo_fun; eauto).
+        subst v2. exact Hmap2.
+      * left.
+        apply
+          (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m2) m3)).
+        split; assumption.
+    + destruct H as [Hleft|Hright].
+      * apply
+          (proj1 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m2) m3)) in Hleft.
+        destruct Hleft as [Hnot2 Hmap3].
+        apply
+          (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m1) m3)).
+        split.
+        -- intro Hin1.
+           apply Hnot2.
+           apply (proj2 (Map.Proofs.domain_In X y m2)).
+           apply (proj1 (Map.Proofs.domain_In X y m1)) in Hin1.
+           destruct Hin1 as [v1 Hmap1].
+           exists v1. apply H12. exact Hmap1.
+        -- exact Hmap3.
+      * apply
+          (proj1 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m1) m2)) in Hright.
+        destruct Hright as [Hnot1 Hmap2].
+        apply
+          (proj2 (Map.FSetProofs.setminus_mapsto_iff y v
+            (Map.domain m1) m3)).
+        split; [exact Hnot1|].
+        apply H23. exact Hmap2.
+Qed.
+
+
+Lemma InA_neq_transitivity : forall X x (v : X) ls z,
+  x <> z ->
+  (exists v0, InA (@Map.eq_key_elt _) (z,v0) ((x,v)::ls))
+  <->
+  (exists v0, InA (@Map.eq_key_elt _) (z,v0) ls).
+Proof.
+  intros.
+  split; intros [v0 Hin].
+  * inversion Hin; subst; clear Hin; auto.
+    { inversion H1; simpl in *; subst; clear H1.
+      contradiction.
+    }
+    {
+      eexists. eauto.
+    }
+  * exists v0.
+    apply InA_cons_tl.
+    auto.
+Qed.
+
+Lemma submap_find : forall {X} (m1 m2 : Var.Map.t X) x v,
+  submap m1 m2 ->
+  Var.Map.find x m1 = Some v ->
+  Var.Map.find x m2 = Some v.
+Proof.
+  intros X m1 m2 x v Hsub Hfind.
+  assert (Hmapsto : Var.Map.MapsTo x v m1) by Var.solve.
+  apply Hsub in Hmapsto.
+  Var.solve.
+Qed.
+
+Lemma submap_find_contra : forall {X} (m1 m2 : Var.Map.t X) x,
+  submap m1 m2 ->
+  Var.Map.find x m2 = None ->
+  Var.Map.find x m1 = None.
+Proof.
+  intros X m1 m2 x Hsub Hfind.
+  destruct (Map.find x m1) as [v | ] eqn:Hfind'; auto.
+  assert (Hmapsto : Var.Map.MapsTo x v m1) by Var.solve.
+  apply Hsub in Hmapsto.
+  Var.solve.
+Qed.
+
+Lemma domain_eqb_In_iff : forall X (m1 m2 : Var.Map.t X),
+  Var.Map.domain_eqb m1 m2 = true ->
+  forall z, Var.Map.In z m1 <-> Var.Map.In z m2.
+Proof.
+  intros X m1 m2.
+  unfold Var.Map.domain_eqb.
+  intros.
+  repeat rewrite Var.Map.Properties.F.elements_in_iff.
+  remember (Var.Map.elements m1) as ls1 eqn:Hls1.
+  remember (Var.Map.elements m2) as ls2 eqn:Hls2.
+  clear m1 m2 Hls1 Hls2.
+  revert ls2 H z.
+  induction ls1 as [ | [x1 v1] ls1']; intros ls2 H z.
+  {
+    destruct ls2; inversion H. reflexivity.
+  }
+  simpl in H.
+  destruct ls2 as [ | [x2 v2] ls2']; try discriminate.
+  Var.Map.Tactics.compare x1 x2; try discriminate.
+  Var.Map.Tactics.compare z x1.
+  {
+    split; intros;
+      eexists; econstructor; reflexivity.
+  }
+  repeat rewrite InA_neq_transitivity; auto.
+Qed.
 
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
     submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> Var.Map.Equal m1 m2.
 Proof.
-Admitted.
+  intros ? ? ? Hsub Hdom.
+  unfold submap in Hsub.
+  intros z.
+  destruct (Var.Map.find z m1) as [v1 | ] eqn:Hfind1.
+  { (* Thus z ↦ v1 ∈ m1 *)
+    eapply submap_find in Hfind1; eauto.
+  }
+  destruct (Var.Map.find z m2) as [v2 | ] eqn:Hfind2; auto.
+  { (* contradiction  to domain_eqb *)
+    assert (Hin : Var.Map.In z m2) by Var.solve.
+    rewrite <- domain_eqb_In_iff with (m1 := m1) in Hin; auto.
+    Var.solve.
+  }
+Qed.
 
 Lemma submap_both_dom_eq : forall {X} (m1 m2 m3: Var.Map.t X),
     submap m1 m3 -> submap m2 m3 -> Var.Map.domain_eqb m1 m2 = true -> Var.Map.Equal m1 m2.
-Proof.                          
-Admitted.
+Proof.
+  intros ? m1 m2 m3 H1 H2 Hdom.
+  intros z.
+  destruct (Var.Map.find z m1) as [v1 | ] eqn:Hfind1.
+  2:{ (* z ∉ m1 *)
+    assert (Hin : ~ Var.Map.In z m1) by Var.solve. 
+    erewrite domain_eqb_In_iff in Hin; eauto.
+    Var.solve.
+  }
+  destruct (Var.Map.find z m2) as [v2 | ] eqn:Hfind2.
+  2:{ (* z ∉ m2 *)
+    assert (Hin : Var.Map.In z m1) by Var.solve.
+    erewrite domain_eqb_In_iff in Hin; eauto.
+    (* contradiction *)
+    Var.solve.
+  }
+  { (* now want to show v1 = v2 *)
+    assert (Hmapsto1 : Var.Map.MapsTo z v1 m1) by Var.solve.
+    apply H1 in Hmapsto1.
+    assert (Hmapsto2 : Var.Map.MapsTo z v2 m2) by Var.solve.
+    apply H2 in Hmapsto2.
+    Var.solve.
+  }
+Qed.
 
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.

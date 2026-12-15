@@ -15,6 +15,7 @@ src/Expr/Progress.v
 src/Expr/Safety.v
 src/Expr/Proofs.v
 src/Expr/Typecheck.v
+src/Expr/TCSound.v
 
 src/Choreography/Choreography.v
 src/Choreography/BaseProofs.v
