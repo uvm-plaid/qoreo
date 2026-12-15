@@ -65,7 +65,7 @@ Admitted.
       Error: Found no subterm matching "Map.find (elt:=Typ.t) ?M5063
       (Df l)" in IHeWT.
 
-  Search for "Jennifer" to find a failure point.
+  Search for "Jennifer (fail)" to find a failure point.
 
   Note 1: referring to FSets.FMapList, which is what I think underlies
   Var.Map, I see the following definition of Equal:
@@ -90,9 +90,13 @@ Admitted.
        predicate or function (e.g., a typing judgment has_type (Df l) e T)
        that does not have a registered Proper instance respecting Map.Equal.
 
-  So it appears we need a registered Proper instance respecting Map.Equal
-  for WellTyped (since one is already registered for setminus, thus dominus).
- *)   
+  So, one would conclude that we need Propers for both WellTyped and
+  dominus... however, we can rewrite with dominus_add_com (which uses
+  Var.Map.Equal) within WellTyped-- see "Jennifer (success)" tag below
+  to find an instance where this works. However this latter success case
+  is not within a dominus, so maybe this means only dominus needs a
+  Proper instance?
+ *)    
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
     submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
 Proof.
@@ -263,6 +267,8 @@ Proof.
               }
               {
                 pose proof (none_nmaps D' x Hxinl0) as Hnmaps.
+                (* Jennifer (success): Note that, oddly, rewrite with Var.Map.Equal works
+                   fine here, even though it is within WellTyped??? *)
                 pose proof (dominus_add_comm (Df l) D' x (tf l) Hnmaps) as Hmma.
                 rewrite Hmma in IHe2WT.
                 eapply IHe2WT.
@@ -307,7 +313,7 @@ Proof.
         eapply WTBang.
         destruct (IHe G D' (Df l) T' (Tf l) (tf l) HeTC)  as [ IHeD [IHeT IHeWT] ].
         {
-          (* Jennifer: here is an instance of rewriting that fails if Var.Map.Equal
+          (* Jennifer (fail): here is an instance of rewriting that fails if Var.Map.Equal
              is used instead of = in submap_dom_eq. *)
           rewrite (submap_dom_eq (Df l) D' IHeD HdomeqD) in IHeWT. (* question: see submap_dom_eq *)
           rewrite (submap_dom_eq (Tf l) T' IHeT HdomeqT) in IHeWT. (* question: see submap_dom_eq *)
