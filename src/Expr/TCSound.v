@@ -80,13 +80,19 @@ Admitted.
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
 Proof.
-  intros.
-Admitted.
+  intros X m x t Hfind.
+  apply Var.Map.find_2.
+  exact Hfind.
+Qed.
 
 Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
     Var.Map.find x m = None -> ~ Var.Map.In x m.
 Proof.
-Admitted.
+  intros X m x Hfind [e Hmaps].
+  apply Var.Map.find_1 in Hmaps.
+  rewrite Hfind in Hmaps.
+  discriminate.
+Qed.
 
 (* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
@@ -233,8 +239,6 @@ Proof.
               }
               {
                 pose proof (none_nmaps D' x Hxinl0) as Hnmaps.
-                (* Jennifer (success): Note that, oddly, rewrite with Var.Map.Equal works
-                   fine here, even though it is within WellTyped??? *)
                 pose proof (dominus_add_comm (Df l) D' x (tf l) Hnmaps) as Hmma.
                 rewrite Hmma in IHe2WT.
                 eapply IHe2WT.
