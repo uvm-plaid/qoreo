@@ -59,7 +59,7 @@ Proof.
 Admitted.
 
 (* Jennifer: The next two lemmas can't be used for rewriting using Var.Map.Equal...
-   if you replace (m1 = m2) with (Var.Map.Equal m1 m2) using them for rewrite will
+   if you replace (m1 = m2) with (Var.Map.Equal m1 m2), using them for rewrite will
    fail with errors like:
 
       Error: Found no subterm matching "Map.find (elt:=Typ.t) ?M5063 (Df l)" in IHeWT.
