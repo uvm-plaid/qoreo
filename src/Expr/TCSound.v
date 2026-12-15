@@ -58,19 +58,28 @@ Lemma submap_dominus : forall {X} (m1 m2 m3 : Var.Map.t X),
 Proof.
 Admitted.
 
-(* Jennifer: The next two lemmas can't be used for rewriting using Var.Map.Equal...
-   if you replace (m1 = m2) with (Var.Map.Equal m1 m2), using them for rewrite will
-   fail with errors like:
+(*
+  Jennifer: The next two lemmas can't be used for rewriting using Var.Map.Equal...
+  if you replace (m1 = m2) with (Var.Map.Equal m1 m2), using them for rewrite will
+  fail with errors like:
 
       Error: Found no subterm matching "Map.find (elt:=Typ.t) ?M5063 (Df l)" in IHeWT.
 
-   Search for "Jennifer" to find a failure point. *)   
+  Search for "Jennifer" to find a failure point.
+
+  Note: referring to FSets.FMapList, which is what I think underlies Var.Map, I see
+  the following definition of Equal:
+
+      Definition Equal m m' := forall y, find y m = find y m'.
+
+  This perhaps sheds some light on the above Error message?
+ *)   
 Lemma submap_dom_eq : forall {X} (m1 m2 : Var.Map.t X),
-    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2. 
+    submap m1 m2 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
+Proof.
+Admitted.
 (* Var.Map.Equal m1 m2. *) (* question: why does Equal work for rewriting with
                               dominus_add_comm but not here? *)            
-Proof.                          
-Admitted.
 
 Lemma submap_both_dom_eq : forall {X} (m1 m2 m3: Var.Map.t X),
     submap m1 m3 -> submap m2 m3 -> Var.Map.domain_eqb m1 m2 = true -> m1 = m2.
