@@ -7,7 +7,6 @@ From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
 From Stdlib Require Import Morphisms Setoid.
 
-
 Definition dominus {X} (m1 m2 : Var.Map.t X) :=
   (Var.Map.setminus (Var.Map.domain m2) m1).
 
@@ -69,7 +68,7 @@ Proof.
 Qed.
 
 
-Lemma dominus_singleton : forall {X} (m : Var.Map.t X) x t,
+Lemma dominus_singleton_rem : forall {X} (m : Var.Map.t X) x t,
     Var.Map.MapsTo x t m ->
     Var.Map.Singleton x t (dominus m (Var.Map.remove x m)).
 Proof.
@@ -94,6 +93,12 @@ Proof.
       Var.solve.
   }
 Qed.
+
+Lemma dominus_singleton_add : forall {X} (m : Var.Map.t X) x t,
+    ~ Var.Map.In x m ->
+    Var.Map.Singleton x t (dominus (Var.Map.add x t m) m).
+Proof.
+Admitted.
 
 Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
@@ -439,6 +444,41 @@ Proof.
     discriminate.
 Qed.
 
+Lemma soundness_extends : forall p G D t G' D',
+  Pattern.typecheck G D p t = Some (G',D') ->
+  Pattern.Extends G D p t G' D'.
+Proof.
+  intros p.
+  induction p as [ x | x y | ? | ? ].
+
+  + intros.
+    simpl in H.
+    destruct (Map.find) eqn:HxinD; try discriminate.
+
+    eapply Pattern.Extend.
+    eapply Pattern.WTVar.
+    instantiate (1 := Map.empty Typ.t).
+    apply Map.empty_1.
+    assert (Map.Singleton x t (dominus (Map.add x t D) D)).
+    {
+      apply dominus_singleton_add.
+      apply none_nmaps; auto.
+    }
+    exact H0.
+    (* FLAG: admitting tedious environment manipulation for now. *)
+    admit.
+    admit.
+
+  + intros.
+    simpl in H.
+    destruct t eqn:Ht; try discriminate.
+    destruct Map.find eqn:HxinD; try discriminate.
+
+    eapply Pattern.Extend.
+    
+
+    
+    
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
     submap D' D /\
