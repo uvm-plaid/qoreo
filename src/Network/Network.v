@@ -128,15 +128,13 @@ Module Process.
     end.
 
 
-    (*
+  
     Inductive Val : t -> Prop :=
     | VRet : forall v, Expr.Val v -> Val (Ret v)
-    | VUnit : Val Unit
     | VPair :forall v1 v2,
       Val v1 -> Val v2 -> Val (Pair v1 v2)
     .
-    *)
-
+  
     (* Types *)
 
     Inductive WellTyped : Var.Map.t Expr.Typ.t -> Var.Map.t Expr.Typ.t -> Var.Map.t nat -> t -> Expr.Typ.t -> Prop :=
