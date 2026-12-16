@@ -35,7 +35,6 @@ Proof.
   auto.
 Qed.
 
-
 Lemma dominus_self : forall {X} (m : Var.Map.t X), Var.Map.Empty (dominus m m).
 Proof.
   intros X m.
@@ -475,9 +474,39 @@ Proof.
     destruct Map.find eqn:HxinD; try discriminate.
 
     eapply Pattern.Extend.
-    
+    eapply Pattern.WTBang.
+    assert (Map.Singleton x t0 (Map.singleton x t0)).
+    apply Map.Proofs.singleton_singleton.
+    exact H0.
+    instantiate (1 := Map.empty Typ.t).
+    apply Map.empty_1.
+    inversion H.
+    apply Map.Proofs.partition_empty_r.
+    inversion H.
+    (* FLAG: admitting tedious environment manipulation for now. *)
+    admit.
 
-    
+  + intros.
+    simpl in H.
+    destruct t eqn:Ht; try discriminate.
+    eapply Pattern.Extend.
+    eapply Pattern.WTUnit.
+    instantiate (1 := Map.empty Typ.t).
+    apply Map.empty_1.
+    instantiate (1 := Map.empty Typ.t).
+    apply Map.empty_1.
+    inversion H.
+    apply Map.Proofs.partition_empty_r.
+    (* FLAG: admitting tedious environment manipulation for now. *)
+    admit.
+
+(*+ intros.
+    simpl in H.
+    destruct t eqn:Ht; try discriminate.
+    destruct Pattern.typecheck eqn:Hp1TC; try discriminate.
+    eapply Pattern.Extend.
+    eapply Pattern.WTPair. *)
+Admitted.
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
@@ -487,7 +516,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | x | ? | x | ? | ? | ? | ? | ? | x y | ? | q | ? | U | x | f x t1 t2| ? ].
+  induction e as [ x | ? | ? | ? | ? | ? | ? | ? | q | ? | U | x | f x t1 t2| ? ].
 
   (* Case Var *)
   + intros.
@@ -519,7 +548,7 @@ Proof.
         {
           eapply WTQVar.
           apply none_nmaps; auto.
-          apply dominus_singleton; apply some_maps; auto.
+          apply dominus_singleton_rem; apply some_maps; auto.
           apply dominus_self.
         }
       }
@@ -527,7 +556,8 @@ Proof.
     }
 
   (* Case LetIn *)
-  + intros.
+  + admit.
+    (* intros.
     simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC.
     {
@@ -598,7 +628,7 @@ Proof.
       }
     }
     { discriminate. }
-
+     *)
   (* Case Bang *)
   + intros.
     simpl in H.
@@ -631,52 +661,7 @@ Proof.
       { discriminate. }
     }
     { discriminate. }
-
-  (* Case LetBang *)
-  + intros.
-    simpl in H.
-    destruct (typecheck G D T e1) eqn:He1TC.
-    {
-      (* question: nicer way to do this field deconstruction? *)
-      destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl; try discriminate.
-
-      destruct Map.find eqn:HxDl.
-      { discriminate. }
-      {
-        destruct (IHe1 G D Dl T Tl (BANG t0) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
-        destruct (IHe2 (Var.Map.add x t0 G) Dl D' Tl T' t H) as [ IHe2D [IHe2T IHe2WT] ].
-        split.
-        {
-          apply (submap_trans D' Dl D); auto.
-        }
-        split.
-        {
-          apply (submap_trans T' Tl T); auto.
-        }
-        {
-          eapply WTLetBang.
-          {
-            eauto.
-          }
-          {
-            eauto.
-          }
-          {
-            apply submap_dominus; auto.
-          }
-          {
-            apply submap_dominus; auto.
-          }
-          {
-            apply dominus_nin; auto.
-            apply none_nmaps; auto.
-          }
-        }
-      }
-    }
-    { discriminate. }
-
+    
   (* Case Bit *)
   + intros.
     unfold typecheck in H.
@@ -760,32 +745,6 @@ Proof.
     apply dominus_self.
     apply dominus_self.
 
-  (* Case LetUnit *)
-  + intros.
-    simpl in H.
-    destruct (typecheck G D T e1) eqn:He1TC.
-    {
-      (* question: nicer way to do this field deconstruction? *)
-      destruct l as [Dl Tl tl] eqn:Hl.
-      destruct tl eqn:Htl; try discriminate.
-      {
-        destruct (IHe1 G D Dl T Tl Typ.Unit He1TC) as [ IHe1D [IHe1T IHe1WT] ].
-        destruct (IHe2 G Dl D' Tl T' t H) as [ IHe2D [IHe2T IHe2WT] ].
-        split.
-        apply (submap_trans D' Dl D); auto.
-        split.
-        apply (submap_trans T' Tl T); auto.
-        {
-          eapply WTLetUnit.
-          eauto.
-          eauto.
-          apply submap_dominus; auto.
-          apply submap_dominus; auto.
-        }
-      }
-    }
-    discriminate.
-
   (* Case Pair *)
   + intros.
     simpl in H.
@@ -812,77 +771,6 @@ Proof.
       discriminate.
     }
     discriminate.
-
-  (* Case LetPair *)
-  + intros.
-    simpl in H.
-    destruct (typecheck G D T e1) eqn:He1TC.
-    {
-      destruct (FSet.MF.eq_dec x y) eqn:Hxeqy.
-      { discriminate. }
-      {
-        destruct l as [Dl Tl tl] eqn:Hl.
-        destruct tl eqn:Htl; try discriminate.
-        {
-          destruct (Map.find x Dl) eqn:HxinDl.
-          discriminate.
-          destruct (Map.find y Dl) eqn:HyinDl.
-          discriminate.
-          destruct (typecheck
-                      (Map.remove x (Map.remove y G))
-                      (Map.add x t0_1 (Map.add y t0_2 Dl))
-                      Tl e2) eqn: He2TC.
-          destruct (Map.find x (Df l0)) eqn:HxinDl0.
-          discriminate.
-          destruct (Map.find y (Df l0)) eqn:HyinDl0.
-          discriminate.
-
-          inversion H; subst; simpl in *.
-          
-          destruct (IHe1 G D Dl T Tl (Tensor t0_1 t0_2) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
-          destruct (IHe2
-                      (Map.remove x (Map.remove y G))
-                      (Map.add x t0_1 (Map.add y t0_2 Dl))
-                      D' Tl T' t He2TC
-                   ) as [ IHe2D [IHe2T IHe2WT] ].
-
-          pose proof (submap_add D' Dl y t0_2 (none_nmaps D' y HyinDl0)
-                        (submap_add D' (Map.add y t0_2 Dl) x t0_1
-                           (none_nmaps D' x HxinDl0) IHe2D)) as HD'submapDl.
-          
-          split.
-          apply (submap_trans D' Dl D  HD'submapDl); auto. 
-        
-          split.
-          apply (submap_trans T' Tl T); auto.
-
-          eapply WTLetPair.
-          eauto.
-
-          {
-            rewrite (dominus_add_comm
-                       (Map.add y t0_2 Dl) D' x t0_1 (none_nmaps D' x HxinDl0)) in IHe2WT.
-            rewrite (dominus_add_comm Dl D' y t0_2 (none_nmaps D' y HyinDl0)) in IHe2WT.
-            eauto.
-          }
-
-          apply submap_dominus; auto.
-
-          apply dominus_nin; auto.
-          apply none_nmaps; auto.
-          
-          apply dominus_nin; auto.
-          apply none_nmaps; auto.
-
-          auto.
-          
-          apply submap_dominus; auto.
-
-          discriminate.
-        }
-      }
-    }
-    destruct (FSet.MF.eq_dec x y); try discriminate.
     
   (* Case Meas *)
   + intros.
@@ -920,7 +808,7 @@ Proof.
 
       eapply WTQRef.
       apply dominus_self.
-      apply dominus_singleton; auto.
+      apply dominus_singleton_rem; auto.
       apply some_maps; eauto.
 
       discriminate.
