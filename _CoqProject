@@ -8,12 +8,6 @@ src/Base/ChorEnv.v
 
 src/Expr/Expr.v
 src/Expr/BaseProofs.v
-src/Expr/Weakening.v
-src/Expr/Substitution.v
-src/Expr/Preservation.v
-src/Expr/Progress.v
-src/Expr/Safety.v
-src/Expr/Proofs.v
 src/Expr/Typecheck.v
 
 src/Choreography/Choreography.v
