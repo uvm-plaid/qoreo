@@ -556,10 +556,14 @@ Proof.
     }
 
   (* Case LetIn *)
-  + admit.
-    (* intros.
+  + intros.
     simpl in H.
-    destruct (typecheck G D T e1) eqn:He1TC.
+    destruct (typecheck G D T e1) eqn:He1TC; try discriminate.
+    destruct Pattern.typecheck eqn:HpTC; try discriminate.
+    destruct p as [ G1 D1 ].
+
+    (* XXX *)
+    
     {
       destruct (Var.Map.find x (Df l)) eqn:Hxinl.
       {
