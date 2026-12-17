@@ -452,7 +452,8 @@ Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
     submap D0 D2 -> 
     Pattern.disjoint D0 p = true ->
-    submap D0 D1.
+    submap D0 D1 /\
+      Pattern.typecheck G1 (dominus D1 D0) p t = Some (G2, (dominus D2 D0)).
 Proof.
 Admitted.
 
@@ -460,6 +461,7 @@ Lemma soundness_extends : forall p G D t G' D',
   Pattern.typecheck G D p t = Some (G',D') ->
   Pattern.Extends G D p t G' D'.
 Proof.
+  (* 
   intros p.
   induction p as [ x | x y | ? | ? ].
 
@@ -512,7 +514,7 @@ Proof.
     apply Map.Proofs.partition_empty_r.
     (* FLAG: admitting tedious environment manipulation for now. *)
     admit.
-
+*)
 (*+ intros.
     simpl in H.
     destruct t eqn:Ht; try discriminate.
@@ -581,90 +583,30 @@ Proof.
     rewrite H in He2TC.
     destruct (IHe2 G1 D1 D' (Tf l) T' t He2TC) as [ IHe2D [IHe2T IHe2WT] ]. 
 
-    pose proof (soundness_extends p G (Df l) (tf l) G1 D1 HpTC) as Hex.
-    inversion Hex as [ G0 D0 Hex1 Hex2 Hex3 ].
-
+    inversion H; subst; simpl in *.  
+    destruct
+      (submap_disjoint_tc D' G (Df l) p (tf l) G1 D1 HpTC IHe2D Hpdj) as [ HsdjSM HsdjTC ].
+    
     split.
     {
-      assert (submap (Df l) D1).
-      apply (partition_submap_l D1 (Df l) D0); auto.
-      (*
-        D' sub D1
-        (Df l) sub D
-        
-       *)
-      
-    (* XXX *)
-    
-    {
-      destruct (Var.Map.find x (Df l)) eqn:Hxinl.
-      {
-        discriminate.
-      }
-      {
-        destruct (typecheck
-                      (Var.Map.remove x G)
-                      (Var.Map.add x (tf l) (Df l))
-                      (Tf l)
-                      e2
-                 ) eqn:He2TC.
-        {
-          destruct (Var.Map.find x (Df l0)) eqn:Hxinl0.
-          {
-            discriminate.
-          }
-          {
-            destruct (IHe1 G D (Df l) T (Tf l) (tf l) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
-            destruct (IHe2
-                          (Var.Map.remove x G)
-                          (Var.Map.add x (tf l) (Df l))
-                          (Df l0)
-                          (Tf l)
-                          (Tf l0)
-                          (tf l0)
-                          He2TC
-                     ) as [ IHe2D [IHe2T IHe2WT] ].
-
-            inversion H; subst; simpl in *.
-            apply (submap_add
-                     D' (Df l) x (tf l) (none_nmaps D' x Hxinl0)) in IHe2D.            
-            split.
-            {
-              apply (submap_trans D' (Df l) D); auto.
-            }
-            split.
-            {
-              apply (submap_trans T' (Tf l) T); auto.     
-            }
-            {
-              eapply WTLetIn.
-              {
-                eapply IHe1WT.
-              }
-              {
-                pose proof (none_nmaps D' x Hxinl0) as Hnmaps.
-                pose proof (dominus_add_comm (Df l) D' x (tf l) Hnmaps) as Hmma.
-                rewrite Hmma in IHe2WT.
-                eapply IHe2WT.
-              }
-              {
-                apply submap_dominus; auto.
-              }
-              {
-                apply dominus_nin; auto.
-                apply none_nmaps; auto.
-              }
-              {
-                apply submap_dominus; auto.
-              }
-            }
-          }
-        }
-        { discriminate. }
-      }
+      apply (submap_trans D' (Df l) D); auto.
     }
-    { discriminate. }
-     *)
+    split.
+    {
+      apply (submap_trans T' (Tf l) T); auto.
+    }
+    {
+      pose proof
+        (soundness_extends p G (dominus (Df l) D') (tf l) G1 (dominus D1 D') HsdjTC) as Hex.
+      inversion Hex as [ G0 D0 Hex1 Hex2 Hex3 ].
+      eapply WTLetIn.
+      eauto.
+      eauto.
+      eauto.
+      apply (submap_dominus D' (Df l) D); auto.
+      apply (submap_dominus T' (Tf l) T); auto.
+    }
+
   (* Case Bang *)
   + intros.
     simpl in H.
