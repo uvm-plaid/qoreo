@@ -99,6 +99,11 @@ Lemma dominus_singleton_add : forall {X} (m : Var.Map.t X) x t,
 Proof.
 Admitted.
 
+Lemma partition_submap_l : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Map.Partition m1 m2 m3 -> submap m2 m1.
+Proof.
+Admitted.
+
 Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
     Var.Map.Equal (dominus (Var.Map.add x t m1) m2) (Var.Map.add x t (dominus m1 m2)). 
@@ -443,6 +448,14 @@ Proof.
     discriminate.
 Qed.
 
+Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
+    Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
+    submap D0 D2 -> 
+    Pattern.disjoint D0 p = true ->
+    submap D0 D1.
+Proof.
+Admitted.
+
 Lemma soundness_extends : forall p G D t G' D',
   Pattern.typecheck G D p t = Some (G',D') ->
   Pattern.Extends G D p t G' D'.
@@ -516,7 +529,7 @@ Lemma soundness : forall e G D D' T T' t,
 .
 Proof.
   intros e.
-  induction e as [ x | ? | ? | ? | ? | ? | ? | ? | q | ? | U | x | f x t1 t2| ? ].
+  induction e as [ x | p | ? | ? | ? | ? | ? | ? | q | ? | U | x | f x t1 t2| ? ].
 
   (* Case Var *)
   + intros.
@@ -559,9 +572,28 @@ Proof.
   + intros.
     simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC; try discriminate.
-    destruct Pattern.typecheck eqn:HpTC; try discriminate.
-    destruct p as [ G1 D1 ].
+    destruct Pattern.typecheck as [ env_pair | _ ] eqn:HpTC; try discriminate.
+    destruct env_pair as [ G1 D1 ].
+    destruct typecheck eqn:He2TC in H; try discriminate.
+    destruct Pattern.disjoint eqn:Hpdj in H; try discriminate.
 
+    destruct (IHe1 G D (Df l) T (Tf l) (tf l) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
+    rewrite H in He2TC.
+    destruct (IHe2 G1 D1 D' (Tf l) T' t He2TC) as [ IHe2D [IHe2T IHe2WT] ]. 
+
+    pose proof (soundness_extends p G (Df l) (tf l) G1 D1 HpTC) as Hex.
+    inversion Hex as [ G0 D0 Hex1 Hex2 Hex3 ].
+
+    split.
+    {
+      assert (submap (Df l) D1).
+      apply (partition_submap_l D1 (Df l) D0); auto.
+      (*
+        D' sub D1
+        (Df l) sub D
+        
+       *)
+      
     (* XXX *)
     
     {
