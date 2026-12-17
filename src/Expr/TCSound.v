@@ -461,7 +461,6 @@ Lemma soundness_extends : forall p G D t G' D',
   Pattern.typecheck G D p t = Some (G',D') ->
   Pattern.Extends G D p t G' D'.
 Proof.
-  (* 
   intros p.
   induction p as [ x | x y | ? | ? ].
 
@@ -514,13 +513,25 @@ Proof.
     apply Map.Proofs.partition_empty_r.
     (* FLAG: admitting tedious environment manipulation for now. *)
     admit.
-*)
-(*+ intros.
+    
+  + intros.
     simpl in H.
     destruct t eqn:Ht; try discriminate.
-    destruct Pattern.typecheck eqn:Hp1TC; try discriminate.
+    destruct Pattern.typecheck as [ env_pair | _ ] eqn:Hp1TC; try discriminate.
+    destruct env_pair as [ G1 D1 ].
+
+    specialize (IHp1 G D t0_1 G1 D1 Hp1TC).
+    specialize (IHp2 G1 D1 t0_2 G' D' H).
+    
+    inversion IHp1 as [ G11 D11 Hex11 Hex12 Hex13 ].
+    inversion IHp2 as [ G21 D21 Hex21 Hex22 Hex23 ].
+        
     eapply Pattern.Extend.
-    eapply Pattern.WTPair. *)
+    eapply Pattern.WTPair.
+
+    eauto.
+    eauto.
+    (* XXX *)
 Admitted.
     
 Lemma soundness : forall e G D D' T T' t,
