@@ -401,6 +401,12 @@ Proof.
   discriminate.
 Qed.
 
+(* Jennifer: disjointness lemma. *)
+Lemma disjoint_1 : forall {X} (m1 m2 : Var.Map.t X),
+    Map.disjoint m1 m2 = true -> Map.Properties.Disjoint m1 m2.
+Proof.
+Admitted.
+
 (* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
     Expr.Typ.eqb t1 t2 = true -> t1 = t2. (* typ_eq t1 t2. *)
@@ -487,7 +493,40 @@ Proof.
     destruct (Map.disjoint G1 G2 && Map.disjoint D1 D2) eqn:Hchk; try discriminate.
     specialize (IHp1 G1 D1 t0_1 Hp1TC).
     specialize (IHp2 G2 D2 t0_2 Hp2TC).
-    
+    inversion H; subst; simpl.
+    apply Bool.andb_true_iff in Hchk as [ HchkG HchkD ].
+    assert (Map.Partition (Map.concat G1 G2) G1 G2).
+    {
+      apply Map.Proofs.partition_concat.
+      split.
+      apply (disjoint_1 G1 G2 HchkG).
+      reflexivity.
+    }
+    assert (Map.Partition (Map.concat D1 D2) D1 D2).
+    {
+      apply Map.Proofs.partition_concat.
+      split.
+      apply (disjoint_1 D1 D2 HchkD).
+      reflexivity.
+    }
+    eapply Pattern.WTPair; eauto.
+Qed.
+
+Lemma soundness_pattern_extends : forall G D p t G0 D0,
+    Pattern.extends G D p t = Some (G0,D0) ->
+    Pattern.Extends G D p t G0 D0.
+Proof.
+  intros.
+  unfold Pattern.extends in H.
+  destruct Pattern.typecheck eqn:HTC; try discriminate. 
+  destruct p0 as [ G1 D1 ].
+  destruct (Map.disjoint D D1 && Map.disjoint D G1) eqn:Hchk; try discriminate.
+  apply Bool.andb_true_iff in Hchk as [ HchkG HchkD ].
+  inversion H; subst; simpl.
+  eapply Pattern.Extend.
+  eapply soundness_pattern_tc; eauto.
+  (* XXX *)
+  
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
     submap D0 D2 -> 
