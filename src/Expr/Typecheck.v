@@ -37,7 +37,7 @@ Module Pattern.
     match typecheck p t with
     | Some (G0, D0) =>
         if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
-          Some (Var.Map.concat (Var.Map.setminus (Var.Map.domain D0) G) G0, Var.Map.concat D D0)
+          Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
         else None
     | None => None
     end.

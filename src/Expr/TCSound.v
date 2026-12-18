@@ -521,12 +521,28 @@ Proof.
   destruct Pattern.typecheck eqn:HTC; try discriminate. 
   destruct p0 as [ G1 D1 ].
   destruct (Map.disjoint D D1 && Map.disjoint D G1) eqn:Hchk; try discriminate.
-  apply Bool.andb_true_iff in Hchk as [ HchkG HchkD ].
+  apply Bool.andb_true_iff in Hchk as [ HchkD HchkG ].
   inversion H; subst; simpl.
-  eapply Pattern.Extend.
-  eapply soundness_pattern_tc; eauto.
-  (* XXX *)
+  assert (Map.Partition (Map.concat D D1) D D1).
+  {
+    apply Map.Proofs.partition_concat.
+    split.
+    apply (disjoint_1 D D1 HchkD).
+    reflexivity.
+  }
+  assert (Map.Partition (Map.concat D G1) D G1).
+  {
+    apply Map.Proofs.partition_concat.
+    split.
+    apply (disjoint_1 D G1 HchkG).
+    reflexivity.
+  }
   
+  eapply Pattern.Extend; eauto.
+  eapply soundness_pattern_tc; eauto.
+  reflexivity.
+Qed.  
+
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
     submap D0 D2 -> 
