@@ -448,10 +448,10 @@ Proof.
     discriminate.
 Qed.
 
-Lemma soundness_pattern_tc : forall G D p t,
+Lemma soundness_pattern_tc : forall p G D t,
     Pattern.typecheck p t = Some (G, D) -> Pattern.WellTyped G D p t.
 Proof.
-  intros G D p.
+  intros p.
   induction p.
   
   + intros.
@@ -485,7 +485,8 @@ Proof.
     destruct Pattern.typecheck eqn:Hp2TC in H; try discriminate.
     destruct p as [ G2 D2 ].
     destruct (Map.disjoint G1 G2 && Map.disjoint D1 D2) eqn:Hchk; try discriminate.
-    
+    specialize (IHp1 G1 D1 t0_1 Hp1TC).
+    specialize (IHp2 G2 D2 t0_2 Hp2TC).
     
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
