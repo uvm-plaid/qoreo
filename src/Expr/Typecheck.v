@@ -9,7 +9,6 @@ Set Primitive Projections.
 
 Structure ltp := { Df : Var.Map.t Typ.t; Tf : Var.Map.t nat; tf : Expr.Typ.t }.
 
-
 Module Pattern.
 
   Fixpoint typecheck (p : Expr.Pattern.t) (tp : Typ.t)
@@ -33,14 +32,10 @@ Module Pattern.
     | _, _ => None
     end.
   
-  Definition extends G D p t : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
-    match typecheck p t with
-    | Some (G0, D0) =>
-        if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
-          Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
-        else None
-    | None => None
-    end.
+  Definition extends G0 D0 G D : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
+    if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
+      Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
+    else None.
   
   (* Check if all the linear variables in p are disjoint from the environment D *)
   Fixpoint disjoint (D : Var.Map.t Expr.Typ.t) (p : Pattern.t) : bool :=
@@ -113,16 +108,20 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
   | LetIn p e1 e2 =>
     match typecheck G D T e1 with
     | Some {| Df := D'; Tf := T'; tf := tp |} =>
-      match Pattern.extends G D' p tp with
-      | Some (G'', D'') =>
-        match typecheck G'' D'' T' e2 with
-        | Some result =>
-          (* check that none of the linear variables in p have remained unused *)
-          if Pattern.disjoint (Df result) p 
-          then Some result
-          else None
-        | None => None
-        end
+      match Pattern.typecheck p tp with
+        Some (G0, D0) =>         
+          match Pattern.extends G0 D0 G D' with
+          | Some (G'', D'') =>
+              match typecheck G'' D'' T' e2 with
+              | Some result =>
+                  (* check that none of the linear variables in p have remained unused *)
+                  if Var.Map.disjoint (Df result) D0 
+                  then Some result
+                  else None
+              | None => None
+              end
+          | None => None
+          end
       | _ => None
       end
     | _ => None

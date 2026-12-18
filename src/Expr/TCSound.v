@@ -512,29 +512,28 @@ Proof.
     eapply Pattern.WTPair; eauto.
 Qed.
 
-Lemma soundness_pattern_extends : forall G D p t G0 D0,
-    Pattern.extends G D p t = Some (G0,D0) ->
-    Pattern.Extends G D p t G0 D0.
+Lemma soundness_pattern_extends : forall G D p t G0 D0 G1 D1,
+    Pattern.typecheck p t = Some (G0, D0) -> 
+    Pattern.extends G0 D0 G D = Some (G1,D1) ->
+    Pattern.Extends G D p t G1 D1.
 Proof.
   intros.
-  unfold Pattern.extends in H.
-  destruct Pattern.typecheck eqn:HTC; try discriminate. 
-  destruct p0 as [ G1 D1 ].
-  destruct (Map.disjoint D D1 && Map.disjoint D G1) eqn:Hchk; try discriminate.
+  unfold Pattern.extends in H0.
+  destruct (Map.disjoint D D0 && Map.disjoint D G0) eqn:Hchk; try discriminate.
   apply Bool.andb_true_iff in Hchk as [ HchkD HchkG ].
-  inversion H; subst; simpl.
-  assert (Map.Partition (Map.concat D D1) D D1).
+  inversion H0; subst; simpl.
+  assert (Map.Partition (Map.concat D D0) D D0).
   {
     apply Map.Proofs.partition_concat.
     split.
-    apply (disjoint_1 D D1 HchkD).
+    apply (disjoint_1 D D0 HchkD).
     reflexivity.
   }
-  assert (Map.Partition (Map.concat D G1) D G1).
+  assert (Map.Partition (Map.concat D G0) D G0).
   {
     apply Map.Proofs.partition_concat.
     split.
-    apply (disjoint_1 D G1 HchkG).
+    apply (disjoint_1 D G0 HchkG).
     reflexivity.
   }
   
@@ -543,91 +542,16 @@ Proof.
   reflexivity.
 Qed.  
 
+(* 
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
-    Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
-    submap D0 D2 -> 
-    Pattern.disjoint D0 p = true ->
-    submap D0 D1 /\
-      Pattern.typecheck G1 (dominus D1 D0) p t = Some (G2, (dominus D2 D0)).
+    Pattern.extends G1 D1 p t = Some (G2,D2) ->
+    submap D0 D1 -> 
+    Map.Properties.Disjoint D0 D2 ->
+    submap D0 D2 /\
+      Pattern.extends G1 (dominus D1 D0) p t = Some (G2, (dominus D2 D0)).
 Proof.
 Admitted.
-
-Lemma soundness_extends : forall p G D t G' D',
-  Pattern.typecheck G D p t = Some (G',D') ->
-  Pattern.Extends G D p t G' D'.
-Proof.
-  intros p.
-  induction p as [ x | x y | ? | ? ].
-
-  + intros.
-    simpl in H.
-    destruct (Map.find) eqn:HxinD; try discriminate.
-
-    eapply Pattern.Extend.
-    eapply Pattern.WTVar.
-    instantiate (1 := Map.empty Typ.t).
-    apply Map.empty_1.
-    assert (Map.Singleton x t (dominus (Map.add x t D) D)).
-    {
-      apply dominus_singleton_add.
-      apply none_nmaps; auto.
-    }
-    exact H0.
-    (* FLAG: admitting tedious environment manipulation for now. *)
-    admit.
-    admit.
-
-  + intros.
-    simpl in H.
-    destruct t eqn:Ht; try discriminate.
-    destruct Map.find eqn:HxinD; try discriminate.
-
-    eapply Pattern.Extend.
-    eapply Pattern.WTBang.
-    assert (Map.Singleton x t0 (Map.singleton x t0)).
-    apply Map.Proofs.singleton_singleton.
-    exact H0.
-    instantiate (1 := Map.empty Typ.t).
-    apply Map.empty_1.
-    inversion H.
-    apply Map.Proofs.partition_empty_r.
-    inversion H.
-    (* FLAG: admitting tedious environment manipulation for now. *)
-    admit.
-
-  + intros.
-    simpl in H.
-    destruct t eqn:Ht; try discriminate.
-    eapply Pattern.Extend.
-    eapply Pattern.WTUnit.
-    instantiate (1 := Map.empty Typ.t).
-    apply Map.empty_1.
-    instantiate (1 := Map.empty Typ.t).
-    apply Map.empty_1.
-    inversion H.
-    apply Map.Proofs.partition_empty_r.
-    (* FLAG: admitting tedious environment manipulation for now. *)
-    admit.
-    
-  + intros.
-    simpl in H.
-    destruct t eqn:Ht; try discriminate.
-    destruct Pattern.typecheck as [ env_pair | _ ] eqn:Hp1TC; try discriminate.
-    destruct env_pair as [ G1 D1 ].
-
-    specialize (IHp1 G D t0_1 G1 D1 Hp1TC).
-    specialize (IHp2 G1 D1 t0_2 G' D' H).
-    
-    inversion IHp1 as [ G11 D11 Hex11 Hex12 Hex13 ].
-    inversion IHp2 as [ G21 D21 Hex21 Hex22 Hex23 ].
-        
-    eapply Pattern.Extend.
-    eapply Pattern.WTPair.
-
-    eauto.
-    eauto.
-    (* XXX *)
-Admitted.
+*)
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
