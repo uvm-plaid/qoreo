@@ -18,8 +18,6 @@ Proof.
   rewrite Hm1, Hm2. reflexivity.
 Qed.
 
-
-(*Definition submap {X} (m1 m2 : Var.Map.t X) := Var.Map.Partition m2 (dominus m2 m1) m1.*)
 Definition submap {X} (m1 m2 : Var.Map.t X) :=
   forall x v, Var.Map.MapsTo x v m1 ->
               Var.Map.MapsTo x v m2.
@@ -92,17 +90,6 @@ Proof.
       Var.solve.
   }
 Qed.
-
-Lemma dominus_singleton_add : forall {X} (m : Var.Map.t X) x t,
-    ~ Var.Map.In x m ->
-    Var.Map.Singleton x t (dominus (Var.Map.add x t m) m).
-Proof.
-Admitted.
-
-Lemma partition_submap_l : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Map.Partition m1 m2 m3 -> submap m2 m1.
-Proof.
-Admitted.
 
 Lemma dominus_add_comm : forall {X} (m1 m2 : Var.Map.t X) x t,
     ~ Var.Map.In x m2 ->
@@ -542,16 +529,16 @@ Proof.
   reflexivity.
 Qed.  
 
-(* 
-Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
-    Pattern.extends G1 D1 p t = Some (G2,D2) ->
-    submap D0 D1 -> 
-    Map.Properties.Disjoint D0 D2 ->
+Lemma submap_disjoint_ex : forall D0 G1 D1 G2 D2 G3 D3,
+    Pattern.extends G1 D1 G2 D2 = Some (G3,D3) ->
+    submap D0 D3 -> 
+    Map.Properties.Disjoint D0 D1 ->
     submap D0 D2 /\
-      Pattern.extends G1 (dominus D1 D0) p t = Some (G2, (dominus D2 D0)).
+      Pattern.extends G1 D1 G2 (dominus D2 D0) = Some (G3, (dominus D3 D0)).
 Proof.
-Admitted.
-*)
+  intros.
+
+
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
@@ -604,18 +591,22 @@ Proof.
   + intros.
     simpl in H.
     destruct (typecheck G D T e1) eqn:He1TC; try discriminate.
-    destruct Pattern.typecheck as [ env_pair | _ ] eqn:HpTC; try discriminate.
-    destruct env_pair as [ G1 D1 ].
+    destruct Pattern.typecheck as [ env_pair0 | _ ] eqn:HpTC; try discriminate.
+    destruct env_pair0 as [ G0 D0 ].
+    destruct Pattern.extends as [ env_pair1 | _ ] eqn:HpEX; try discriminate.
+    destruct env_pair1 as [ G1 D1 ].
     destruct typecheck eqn:He2TC in H; try discriminate.
-    destruct Pattern.disjoint eqn:Hpdj in H; try discriminate.
-
+    destruct Map.disjoint eqn:Hdj in H; try discriminate.
+    
     destruct (IHe1 G D (Df l) T (Tf l) (tf l) He1TC) as [ IHe1D [IHe1T IHe1WT] ].
     rewrite H in He2TC.
     destruct (IHe2 G1 D1 D' (Tf l) T' t He2TC) as [ IHe2D [IHe2T IHe2WT] ]. 
 
     inversion H; subst; simpl in *.  
-    destruct
-      (submap_disjoint_tc D' G (Df l) p (tf l) G1 D1 HpTC IHe2D Hpdj) as [ HsdjSM HsdjTC ].
+
+    destruct 
+      (submap_disjoint_ex D' G0 D0 G (Df l) G1 D1 HpEX IHe2D
+         (disjoint_1 D' D0 Hdj)) as [ HsdjSM HsdjEX ].
     
     split.
     {
@@ -627,8 +618,8 @@ Proof.
     }
     {
       pose proof
-        (soundness_extends p G (dominus (Df l) D') (tf l) G1 (dominus D1 D') HsdjTC) as Hex.
-      inversion Hex as [ G0 D0 Hex1 Hex2 Hex3 ].
+        (soundness_pattern_extends G (dominus (Df l) D') p (tf l) G0 D0 G1 (dominus D1 D')
+           HpTC HsdjEX) as Hex.
       eapply WTLetIn.
       eauto.
       eauto.
@@ -996,8 +987,6 @@ Proof.
         {
           destruct (typecheck G Dl Tl e2) eqn:He2TC.
           {
-            (* Note: this destruction oddly does not work if arguments are
-               included, i.e.; as (eqb t0_1 (tf l0)). *)
             destruct eqb eqn:Hreteq.
             {              
               rewrite (typ_eqb_eq t0_1 (tf l0) Hreteq) in *.
