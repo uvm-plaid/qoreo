@@ -451,35 +451,41 @@ Qed.
 Lemma soundness_pattern_tc : forall G D p t,
     Pattern.typecheck p t = Some (G, D) -> Pattern.WellTyped G D p t.
 Proof.
-  intros.
+  intros G D p.
   induction p.
-
-  + unfold Pattern.typecheck in H.
+  
+  + intros.
+    unfold Pattern.typecheck in H.
     inversion H; subst; simpl.
     eapply Pattern.WTVar.
     apply Var.Map.empty_1.
     apply Var.Map.Proofs.singleton_singleton.
 
-  + unfold Pattern.typecheck in H.
-    destruct t eqn:Ht; try discriminate.
+  + intros.
+    unfold Pattern.typecheck in H.
+    destruct t0 eqn:Ht; try discriminate.
     inversion H; subst; simpl.
     eapply Pattern.WTBang.
     apply Var.Map.Proofs.singleton_singleton.
     apply Var.Map.empty_1.
 
-  + unfold Pattern.typecheck in H.
+  + intros.
+    unfold Pattern.typecheck in H.
     destruct t eqn:Ht; try discriminate.
     inversion H; subst; simpl.
     eapply Pattern.WTUnit.
     apply Var.Map.empty_1.
     apply Var.Map.empty_1.
 
-  + simpl in H.
+  + intros.
+    simpl in H.
     destruct t eqn:Ht; try discriminate.
     destruct Pattern.typecheck eqn:Hp1TC; try discriminate.
     destruct p as [ G1 D1 ].
     destruct Pattern.typecheck eqn:Hp2TC in H; try discriminate.
     destruct p as [ G2 D2 ].
+    destruct (Map.disjoint G1 G2 && Map.disjoint D1 D2) eqn:Hchk; try discriminate.
+    
     
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
