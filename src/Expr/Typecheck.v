@@ -12,31 +12,38 @@ Structure ltp := { Df : Var.Map.t Typ.t; Tf : Var.Map.t nat; tf : Expr.Typ.t }.
 
 Module Pattern.
 
-  Fixpoint typecheck (G D : Var.Map.t Expr.Typ.t) (p : Expr.Pattern.t) (tp : Typ.t)
-            : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
+  Fixpoint typecheck (p : Expr.Pattern.t) (tp : Typ.t)
+    : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
     match p, tp with
-    | Expr.Pattern.Var x, _ =>
-      match Var.Map.find x D with
-      | Some _ => None
-      | _      => Some (Var.Map.remove x G, Var.Map.add x tp D)
-      end
-    | Expr.Pattern.Bang x, Expr.Typ.BANG tp' =>
-      match Var.Map.find x D with
-      | Some _ => None
-      | _      => Some (Var.Map.add x tp' G, D)
-      end
-    | Expr.Pattern.Unit, Expr.Typ.Unit => Some (G, D)
-
+    | Expr.Pattern.Var x, _ => Some (Var.Map.empty Typ.t, Var.Map.singleton x tp)
+    | Expr.Pattern.Bang x, Expr.Typ.BANG tp' => Some (Var.Map.singleton x tp', Var.Map.empty Typ.t)
+    | Expr.Pattern.Unit, Expr.Typ.Unit => Some (Var.Map.empty Typ.t, Var.Map.empty Typ.t)
     | Expr.Pattern.Pair p1 p2, Expr.Typ.Tensor tp1 tp2 =>
-      match typecheck G D p1 tp1 with
-      | None => None
-      | Some (G',D') => typecheck G' D' p2 tp2
-      end
+        match typecheck p1 tp1 with
+        | None => None
+        | Some (G1,D1) =>
+            match typecheck p2 tp2 with
+            | None => None
+            | Some (G2,D2) =>
+                if Var.Map.disjoint G1 G2 && Var.Map.disjoint D1 D2 then
+                  Some (Var.Map.concat G1 G2, Var.Map.concat D1 D2)
+                else None
+            end
+        end
     | _, _ => None
     end.
-
-    (* Check if all the linear variables in p are disjoint from the environment D *)
-    Fixpoint disjoint (D : Var.Map.t Expr.Typ.t) (p : Pattern.t) : bool :=
+  
+  Definition extends G D p t : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
+    match typecheck p t with
+    | Some (G0, D0) =>
+        if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
+          Some (Var.Map.concat (Var.Map.setminus (Var.Map.domain D0) G) G0, Var.Map.concat D D0)
+        else None
+    | None => None
+    end.
+  
+  (* Check if all the linear variables in p are disjoint from the environment D *)
+  Fixpoint disjoint (D : Var.Map.t Expr.Typ.t) (p : Pattern.t) : bool :=
     match p with
     | Pattern.Var x =>
         match Var.Map.find x D with
@@ -106,7 +113,7 @@ Fixpoint typecheck (G D : Var.Map.t Typ.t) (T : Var.Map.t nat) (e : Expr.t) : op
   | LetIn p e1 e2 =>
     match typecheck G D T e1 with
     | Some {| Df := D'; Tf := T'; tf := tp |} =>
-      match Pattern.typecheck G D' p tp with
+      match Pattern.extends G D' p tp with
       | Some (G'', D'') =>
         match typecheck G'' D'' T' e2 with
         | Some result =>

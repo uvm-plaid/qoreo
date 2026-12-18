@@ -96,6 +96,8 @@ Module Pattern.
     (* It's okay for the variables in Γ0 or Δ0 to occur in Γ; they will just be shadowed. It's not okay for any of the variables to occur in Δ. *)
     (* Add Δ0 to Δ *)
     Var.Map.Partition Δ' Δ Δ0 ->
+    (* Jennifer: This next requirement causes problems for ExtendsProper *)
+    (* Var.Map.Properties.Disjoint Δ Γ0 -> *)
     (* Add Γ0 to Γ⧵Δ0 *)
     Var.Map.Equal Γ' (Var.Map.concat Γ0 (Var.Map.setminus (Var.Map.domain Δ0) Γ)) ->
     Extends Γ Δ p τ Γ' Δ'.

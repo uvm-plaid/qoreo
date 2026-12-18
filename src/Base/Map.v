@@ -35,6 +35,11 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       let f := fun x _ s => FSet.add x s in
       M.fold f m FSet.empty.
 
+  (* Jennifer: added this definition, you may prefer a different one for
+     ease of proof. *)
+  Definition disjoint {A} (m1 m2 : t A) : bool :=
+    FSet.is_empty (FSet.inter (domain m1) (domain m2)).
+
   Definition setminus {T} (S : FSet.t) (N : M.t T) : M.t T :=
     FSet.fold (fun x N' => M.remove x N') S N.
 
