@@ -233,6 +233,204 @@ Module Process.
       split; intros; eapply WellTypedProper'; eauto; symmetry; auto.
     Qed.
 
+    (* EQUIVALENCES *)
+
+  (* Non-symmetric Congruence relation on processes *)
+  Inductive Cong (R : t -> t -> Prop) : t -> t -> Prop :=
+
+  (*| BaseSym : forall P1 P2,
+    R P2 P1 ->
+    Cong R P1 P2
+    *)
+  
+  | CLetIn : forall p1 p2 P1 P1' P2 P2',
+    p1 = p2 ->
+    Cong R P1 P1' ->
+    Cong R P2 P2' ->
+    Cong R (LetIn p1 P1 P2)
+           (LetIn p2 P1' P2')
+  | CRet : forall e1 e2,
+    e1 = e2 ->
+    Cong R (Ret e1) (Ret e2)
+  | CPair : forall P1 P1' P2 P2',
+    Cong R P1 P1' ->
+    Cong R P2 P2' ->
+    Cong R (Pair P1 P2) (Pair P1' P2')
+  | CSend : forall e A B,
+    A = B ->
+    Cong R (Send e A) (Send e B)
+  | CReceive : forall A B,
+    A = B ->
+    Cong R (Receive A) (Receive B)
+  | CEPR : forall A B,
+    A = B ->
+    Cong R (EPR A) (EPR B)
+  | CSendIf : forall e1 e2 tgts1 tgts2 P1 P1' P0 P0',
+    e1 = e2 ->
+    Cong R P1 P1' ->
+    Cong R P0 P0' ->
+    Actor.FSet.Equal tgts1 tgts2 ->
+    Cong R (SendIf e1 tgts1 P1 P0)
+           (SendIf e2 tgts2 P1' P0')
+  | CReceiveIf : forall A B P1 P1' P0 P0',
+    A = B ->
+    Cong R P1 P1' ->
+    Cong R P0 P0' ->
+    Cong R (ReceiveIf A P1 P0)
+           (ReceiveIf B P1' P0')
+
+  | BaseCong : forall P1 P1' P2 P2',
+    Cong R P1' P1 ->
+    R P1 P2 ->
+    Cong R P2 P2' ->
+    Cong R P1' P2'
+. 
+  (*
+  | TransCong : forall P1 P2 P3,
+    Cong R P1 P2 ->
+    Cong R P2 P3 ->
+    Cong R P1 P3.
+    *)
+
+
+  #[global] Instance CongRefl : forall R, 
+    (*Reflexive R ->*)
+    Reflexive (Cong R).
+  Proof.
+    intros R x.
+    induction x;
+      try constructor; auto.
+    reflexivity. 
+  Qed.
+
+
+
+  #[global] Instance CongTrans : forall R, Transitive (Cong R).
+  Proof.
+    intros R P1 P2 P3 H12. revert P3.
+    induction H12; subst; intros P3' H23; auto.
+    * dependent induction H23.
+      + constructor; auto.
+      + (* H23 = Base *) 
+        eapply BaseCong; eauto.
+    * dependent induction H23.
+      + constructor; auto.
+      + (* H23 = Base *) 
+        eapply BaseCong; eauto.
+    * dependent induction H23.
+      + constructor; auto. rewrite H0. auto.
+      + (* H23 = Base *) 
+        eapply BaseCong; eauto.
+    * dependent induction H23.
+      + constructor; auto.
+      + (* H23 = Base *) 
+        eapply BaseCong; eauto.
+    * eapply BaseCong; eauto.
+  Qed.
+
+
+  #[global] Instance CongSymm : forall R, 
+    Symmetric R -> Symmetric (Cong R).
+  Proof.
+    intros R Hsym P1 P2 Hcong.
+    induction Hcong; subst;
+      try (constructor; auto; fail).
+    * constructor; auto. symmetry. auto.
+    * apply Hsym in H. 
+      eapply BaseCong; eauto.
+  Qed.
+
+  (*
+  #[global] Instance CongProper : forall R,
+    Proper (Cong R ==> Cong R ==> iff) (Cong R).
+  Proof.
+    intros R P1 P1' HP1 P2 P2' HP2.
+    split.
+    * intros HP12. transitivity P2; auto.
+      rewrite <- HP1.
+  Admitted.
+  *)
+
+
+  Inductive EqualR : t -> t -> Prop := .
+  #[global] Instance EqualRSym : Symmetric EqualR.
+  Proof. intros P1 P2 Heq. inversion Heq. Qed.
+
+  Definition Equal : t -> t -> Prop := Cong EqualR.
+  
+  Inductive EquivR : t -> t -> Prop :=
+  | LetUnit : forall P,
+    EquivR (LetIn Expr.Pattern.Unit (Ret Expr.Unit) P)
+          P
+  | LetPair : forall p1 p2 P1 P2 P,
+    EquivR (LetIn (Expr.Pattern.Pair p1 p2) (Pair P1 P2) P)
+          (LetIn p1 P1 (LetIn p2 P2 P))
+  | PairR : forall e1 e2,
+    EquivR (Pair (Ret e1) (Ret e2))
+           (Ret (Expr.Pair e1 e2))
+  .
+  Definition Equiv := Cong EquivR.
+
+  (*
+  #[global] Instance EquivRProper : Proper (eq ==> eq ==> iff) EquivR.
+  Proof.
+    intros ? ? ? ? ? ?. subst. reflexivity.
+  Qed.
+  *)
+
+    (* TODO: move these instances to the relevant places *)
+  #[global] Instance expr_substProper : Proper (Var.Map.Equal ==> eq ==> eq) Expr.Substitution.subst.
+  Admitted.
+
+  #[global] Instance substProper : Proper (Var.Map.Equal ==> Equal ==> Equal) subst.
+  Proof.
+    intros σ1 σ2 Hσ P1 P2 HP; subst.
+    revert σ1 σ2 Hσ.
+    induction HP; subst; intros ? ? Hσ; simpl; auto;
+      try rewrite Hσ; try reflexivity.
+    * constructor; auto.
+      { apply IHHP1; auto. }
+      { apply IHHP2; auto. rewrite Hσ. reflexivity. }
+    * constructor; auto.
+      { apply IHHP1; auto. }
+      { apply IHHP2; auto. }
+    * constructor; auto.
+      { rewrite Hσ; auto. }
+      { apply IHHP1; auto. }
+      { apply IHHP2; auto. }
+    * constructor; auto.
+      { apply IHHP1; auto. }
+      { apply IHHP2; auto. }
+    * inversion H.
+  Qed.
+
+
+  #[global] Instance LetInCongProper : forall R,
+    Proper (eq ==> Process.Cong R ==> Process.Cong R ==> Process.Cong R) Network.Process.LetIn.
+  Proof.
+    intros ? ? ?  ? ? ? ? ? ?; subst.
+    apply CLetIn; auto.
+  Qed.
+  #[global] Instance PairCongProper : forall R,
+    Proper (Network.Process.Cong R ==> Network.Process.Cong R ==> Network.Process.Cong R) Network.Process.Pair.
+  Proof.
+    intros ? ? ?  ? ? ?.
+    constructor; auto.
+  Qed.
+
+  #[global] Instance SendIfCongProper : forall R,
+    Proper
+    (eq ==> Actor.FSet.Equal ==> Cong R ==> Cong R ==> Cong R)
+    SendIf.
+    Admitted.
+
+  #[global] Instance ReceiveIfCongProper : forall R,
+    Proper
+    (eq ==> Cong R ==> Cong R ==> Cong R)
+    ReceiveIf.
+  Admitted.
+
+
     (* Semantics *)
 
 
@@ -244,30 +442,33 @@ Module Process.
            (Label.Internal T cfg T' cfg')
            (Ret e')
 
-    | LetInC : forall p P1 P2 l P1',
+    | LetInC : forall p P1 P2 l p' P1' P2',
+      p = p' ->
       step P1 l P1' ->
+      Equal P2 P2' ->
       step (LetIn p P1 P2)
            l
-           (LetIn p P1' P2)
+           (LetIn p' P1' P2')
 
     | LetInB : forall p v P2 T cfg P2' T' cfg',
       Expr.Val v ->
-      P2' = subst (Expr.Substitution.of_pattern p v) P2 ->
+      Equal P2' (subst (Expr.Substitution.of_pattern p v) P2) ->
       Var.Map.Equal T' T ->
       cfg' = cfg ->
       step (LetIn p (Ret v) P2)
            (Label.Internal T cfg T' cfg')
            P2'
 
-
-    | PairC1 : forall P1 P2 l P1',
+    | PairC1 : forall P1 P2 l P1' P2',
       step P1 l P1' ->
-      step (Pair P1 P2) l (Pair P1' P2)
+      Equal P2 P2' ->
+      step (Pair P1 P2) l (Pair P1' P2')
 
-    | PairC2 : forall v1 P2 l P2',
+    | PairC2 : forall v1 P2 l v1' P2',
       Expr.Val v1 ->
+      v1 = v1' ->
       step P2 l P2' ->
-      step (Pair (Ret v1) P2) l (Pair (Ret v1) P2')
+      step (Pair (Ret v1) P2) l (Pair (Ret v1') P2')
 
     | PairB : forall v1 v2 T T' cfg cfg',
       Expr.Val v1 ->
@@ -280,11 +481,12 @@ Module Process.
            (Label.Internal T cfg T' cfg')
            (Ret (Expr.Pair v1 v2))
 
-    | SendC : forall e B T cfg e' T' cfg',
+    | SendC : forall e B T cfg e' B' T' cfg',
+      B = B' ->
       Expr.step e T cfg e' T' cfg' ->
       step (Send e B)
            (Label.Internal T cfg T' cfg')
-           (Send e' B)
+           (Send e' B')
 
     | SendB : forall v B,
       Expr.Val v ->
@@ -303,164 +505,156 @@ Module Process.
            (Label.EPR B qB)
            (Ret (Expr.QRef qB))
 
-    | SendIfC : forall e tgts P1 P2 T cfg T' cfg' e',
+    | SendIfC : forall e tgts P1 P2 T cfg T' cfg' e' tgts' P1' P2',
       Expr.step e T cfg e' T' cfg' ->
+      Actor.FSet.Equal tgts tgts' ->
+      Equal P1 P1' ->
+      Equal P2 P2' ->
       step (SendIf e tgts P1 P2)
            (Label.Internal T cfg T' cfg')
-           (SendIf e' tgts P1 P2)
+           (SendIf e' tgts' P1' P2')
 
     
     | SendIfB : forall (b : bool) tgts tgts' P1 P2 P',
-      P' = (if b then P1 else P2) ->
+      Equal P' (if b then P1 else P2) ->
       Actor.FSet.Equal tgts tgts' ->
       step (SendIf (Expr.Bit b) tgts P1 P2)
            (Label.SendIf b tgts')
            P'
 
     | ReceiveIfB : forall src P1 P2 (b : bool) P',
-      P' = (if b then P1 else P2) ->
+      Equal P' (if b then P1 else P2) ->
       step (ReceiveIf src P1 P2)
            (Label.ReceiveIf b src)
            P'
     .
 
-  
-  Lemma stepProper' : forall P l1 P',
-    Process.step P l1 P' ->
-    forall l2,
-    Label.Equiv l1 l2 ->
-    Process.step P l2 P'.
+  Local Ltac Equal_inversion HP := 
+      inversion HP; subst; clear HP;
+      try match goal with
+      | [ H : EqualR _ _ |- _ ] => inversion H
+      end.
+
+  Local Ltac Equal_congruence :=
+      repeat match goal with
+      | [ H : Cong _ ?P _ |- context[?P] ] =>
+        rewrite H; clear H
+      | [ H : Cong _ _ ?P |- context[?P] ] =>
+        rewrite <- H; clear H
+
+      | [ H : Var.Map.Equal ?T _ |- context[?T] ] =>
+        rewrite H; clear H
+      | [ H : Var.Map.Equal _ ?T |- context[?T] ] =>
+        rewrite <- H; clear H
+
+      | [ H : Actor.FSet.Equal ?T _ |- context[?T] ] =>
+        rewrite H; clear H
+      | [ H : Actor.FSet.Equal _ ?T |- context[?T] ] =>
+        rewrite <- H; clear H
+      end;
+      auto; 
+      try reflexivity.
+
+
+  Lemma stepProper' : forall P l P',
+    Process.step P l P' ->
+    forall l' P0 P0',
+    Label.Equiv l l' ->
+    Equal P P0 ->
+    Equal P' P0' ->
+    Process.step P0 l' P0'.
   Proof.
     intros P l1 P' Hstep.
     induction Hstep;
-      intros  l2 Hl;
-      try (constructor; auto; fail);
-      try (inversion Hl; subst; clear Hl;
-           constructor; auto; Var.simplify; fail).
+      intros ? ? ? Hl HP HP'; subst.
 
     * inversion Hl; subst; clear Hl.
-      constructor; auto.
-      rewrite H0. auto.
+      Equal_inversion HP. 
+      Equal_inversion HP'. 
+      constructor.
+      Equal_congruence.
+
+    * Equal_inversion HP.
+      Equal_inversion HP'.
+      econstructor; eauto.
+      Equal_congruence.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion H9.
+      eapply LetInB; eauto.
+      { Equal_congruence. rewrite <- HP'. auto. }
+      { Equal_congruence. }
+
+    * Equal_inversion HP.
+      Equal_inversion HP'.
+      econstructor; eauto.
+      Equal_congruence.
+
+    * Equal_inversion HP.
+      Equal_inversion H2.
+      Equal_inversion HP'.
+      Equal_inversion H2.
+      eapply PairC2; auto.
+    
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion H4.
+      Equal_inversion H6.
+      Equal_inversion HP'.
+      apply PairB; auto.
+      Equal_congruence.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion HP'.
+      apply SendC; auto.
+      Equal_congruence.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion HP'.
+      apply SendB; auto.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion HP'.
+      apply ReceiveB; auto.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion HP'.
+      apply EPRB; auto.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      Equal_inversion HP'.
+      apply SendIfC; auto;
+        Equal_congruence.
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      apply SendIfB; auto.
+      { rewrite <- HP'. rewrite H.
+        destruct b; auto.
+      }
+      { Equal_congruence. }
+
+    * inversion Hl; subst; clear Hl.
+      Equal_inversion HP.
+      apply ReceiveIfB; auto.
+      rewrite <- HP'.
+      rewrite H.
+      destruct b; auto.
   Qed.
+
   
-  Global Instance stepProper : Proper (eq ==> Label.Equiv ==> eq ==> iff) step.
+  Global Instance stepProper : Proper (Equal ==> Label.Equiv ==> Equal ==> iff) step.
   Proof.
     intros ? P ? l1 l2 Hl ? P' ?;
       subst.
     split; intros; eapply stepProper'; eauto; symmetry; auto.
   Qed.
-
-  (* Congruence relation on processes *)
-  Inductive Cong (R : t -> t -> Prop) : t -> t -> Prop :=
-  | BaseCong : forall P1 P2,
-    R P1 P2 ->
-    Cong R P1 P2
-  | BaseSym : forall P1 P2,
-    R P2 P1 ->
-    Cong R P1 P2
-  
-  | CLetIn : forall p P1 P1' P2 P2',
-    Cong R P1 P1' ->
-    Cong R P2 P2' ->
-    Cong R (LetIn p P1 P2)
-           (LetIn p P1' P2')
-  | CRet : forall e,
-    Cong R (Ret e) (Ret e)
-  | CPair : forall P1 P1' P2 P2',
-    Cong R P1 P1' ->
-    Cong R P2 P2' ->
-    Cong R (Pair P1 P2) (Pair P1' P2')
-  | CSend : forall e B,
-    Cong R (Send e B) (Send e B)
-  | CReceive : forall A,
-    Cong R (Receive A) (Receive A)
-  | CEPR : forall A,
-    Cong R (EPR A) (EPR A)
-  | CSendIf : forall e tgts1 tgts2 P1 P1' P0 P0',
-    Cong R P1 P1' ->
-    Cong R P0 P0' ->
-    Actor.FSet.Equal tgts1 tgts2 ->
-    Cong R (SendIf e tgts1 P1 P0)
-           (SendIf e tgts2 P1' P0')
-  | CReceiveIf : forall A P1 P1' P0 P0',
-    Cong R P1 P1' ->
-    Cong R P0 P0' ->
-    Cong R (ReceiveIf A P1 P0)
-           (ReceiveIf A P1' P0').
-
-
-  #[global] Instance CongRefl : forall R, Reflexive (Cong R).
-  Admitted.
-
-  #[global] Instance CongSymm : forall R, Symmetric (Cong R).
-  Admitted.
-
-  #[global] Instance CongTrans : forall R, Transitive (Cong R).
-  Admitted.
-
-
-  (*
-  #[global] Instance CongProper : forall R,
-    Proper (Cong R ==> Cong R ==> iff) (Cong R).
-  Proof.
-    intros R P1 P1' HP1 P2 P2' HP2.
-    split.
-    * intros HP12. transitivity P2; auto.
-      rewrite <- HP1.
-  Admitted.
-  *)
-    
-  
-  Inductive EquivR : t -> t -> Prop :=
-  | LetUnit : forall P,
-    EquivR (LetIn Expr.Pattern.Unit (Ret Expr.Unit) P)
-          P
-  | LetPair : forall p1 p2 P1 P2 P,
-    EquivR (LetIn (Expr.Pattern.Pair p1 p2) (Pair P1 P2) P)
-          (LetIn p1 P1 (LetIn p2 P2 P))
-  | PairR : forall e1 e2,
-    EquivR (Pair (Ret e1) (Ret e2))
-           (Ret (Expr.Pair e1 e2))
-  .
-  Definition Equiv := Cong EquivR.
-  #[global] Instance EquivRProper : Proper (eq ==> eq ==> iff) EquivR.
-  Admitted.
-
-    (* TODO: move these instances to the relevant places *)
-  #[global] Instance expr_substProper : Proper (Var.Map.Equal ==> eq ==> eq) Expr.Substitution.subst.
-  Admitted.
-
-  #[global] Instance substProper : Proper (Var.Map.Equal ==> eq ==> eq) subst.
-  Proof.
-    intros σ1 σ2 Hσ ? P ?; subst.
-    revert σ1 σ2 Hσ.
-    induction P; intros ? ? Hσ; simpl; auto;
-      f_equal;
-      try (apply IHP1; auto; fail);
-      try (apply IHP2; auto; fail);
-      try (rewrite Hσ; auto; fail).
-    apply IHP2. rewrite Hσ. reflexivity.
-  Qed.
-
-
-  #[global] Instance LetInEquivProper :
-    Proper (eq ==> Network.Process.Equiv ==> Network.Process.Equiv ==> Network.Process.Equiv) Network.Process.LetIn.
-  Admitted.
-  #[global] Instance PairProper :
-    Proper (Network.Process.Equiv ==> Network.Process.Equiv ==> Network.Process.Equiv) Network.Process.Pair.
-  Admitted.
-
-  #[global] Instance SendIfProper :
-    Proper
-    (eq ==> Actor.FSet.Equal ==> Equiv ==> Equiv ==> Equiv)
-    SendIf.
-  Admitted.
-
-  #[global] Instance ReceiveIfProper :
-    Proper
-    (eq ==> Equiv ==> Equiv ==> Equiv)
-    ReceiveIf.
-  Admitted.
 
 End Process.
 
@@ -627,6 +821,7 @@ Module Network.
     eapply stepProper'; eauto; symmetry; auto.
   Qed.
 End Network.
+
 
 
 
