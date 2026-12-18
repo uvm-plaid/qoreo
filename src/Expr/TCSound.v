@@ -474,8 +474,12 @@ Proof.
     apply Var.Map.empty_1.
     apply Var.Map.empty_1.
 
-  + 
-
+  + simpl in H.
+    destruct t eqn:Ht; try discriminate.
+    destruct Pattern.typecheck eqn:Hp1TC; try discriminate.
+    destruct p as [ G1 D1 ].
+    destruct Pattern.typecheck eqn:Hp2TC in H; try discriminate.
+    destruct p as [ G2 D2 ].
     
 Lemma submap_disjoint_tc : forall D0 G1 D1 p t G2 D2,
     Pattern.typecheck G1 D1 p t = Some (G2,D2) ->
