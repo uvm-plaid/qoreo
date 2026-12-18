@@ -331,14 +331,15 @@ End Process.
 
 Module Network.
 
-
+    (* EPP_N C' N' means that
+      epp A C' -eps-> N'[A] for every A. *)
     Inductive EPP_N C : Network.t -> Prop :=
     | EPP_N_empty : forall N,
     Actor.Map.Empty N ->
     EPP_N C N
     | EPP_N_add : forall A PA N,
     Actor.Map.MapsTo A PA N ->
-    Process.epp A C = PA ->
+    Process.Equiv PA (Process.epp A C) ->
     EPP_N C (Actor.Map.remove A N) ->
     EPP_N C N.
 

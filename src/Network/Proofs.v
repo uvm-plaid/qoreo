@@ -130,7 +130,8 @@ Qed.
 
 Lemma EPP_N_spec : forall C N,
   EPP_N C N <->
-  forall D PD, Actor.Map.MapsTo D PD N -> EPP.Process.epp D C = PD.
+  forall D PD, Actor.Map.MapsTo D PD N ->
+    Process.Equiv PD (EPP.Process.epp D C).
 Proof.
   intros C N.
   split; intros H.
