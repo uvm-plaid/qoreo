@@ -5,12 +5,12 @@ From QuantumLib Require Export Matrix Pad Quantum.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo Require Export Expr.Typecheck.
 Export Var.Map.Tactics.
-From Stdlib Require Import Morphisms Setoid.
+From Stdlib Require Import Morphisms Setoid RelationClasses RelationPairs.
 
 Definition dominus {X} (m1 m2 : Var.Map.t X) :=
   (Var.Map.setminus (Var.Map.domain m2) m1).
 
-Global Instance dominus_proper {X} :
+Global Instance dominusProper {X} :
   Proper (Var.Map.Equal ==> Var.Map.Equal ==> Var.Map.Equal) (@dominus X).
 Proof.
   intros m1 m1' Hm1 m2 m2' Hm2.
@@ -409,8 +409,7 @@ Admitted.
 
 Lemma dominus_concat_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
     Map.Properties.Disjoint m3 m2 ->
-    (dominus (Map.concat m1 m2) m3) = (Map.concat (dominus m1 m3) m2).
-    (* Var.Map.Equal (dominus (Map.concat m1 m2) m3) (Map.concat (dominus m1 m3) m2).*)
+    Var.Map.Equal (dominus (Map.concat m1 m2) m3) (Map.concat (dominus m1 m3) m2). 
 Proof.
 Admitted.
   
@@ -519,10 +518,13 @@ Proof.
     eapply Pattern.WTPair; eauto.
 Qed.
 
-Lemma soundness_pattern_extends : forall G D p t G0 D0 G1 D1,
+Lemma soundness_pattern_extends : forall D' G D p t G0 D0 G1 D1,
     Pattern.typecheck p t = Some (G0, D0) -> 
     Pattern.extends G0 D0 G D = Some (G1,D1) ->
-    Pattern.Extends G D p t G1 D1.
+    submap D' D1 ->
+    Map.Properties.Disjoint D' D0 ->
+    submap D' D /\
+      Pattern.Extends G (dominus D D') p t G1 (dominus D1 D').
 Proof.
   intros.
   unfold Pattern.extends in H0.
@@ -543,38 +545,18 @@ Proof.
     apply (disjoint_1 D G0 HchkG).
     reflexivity.
   }
-  
-  eapply Pattern.Extend; eauto.
-  eapply soundness_pattern_tc; eauto.
-  reflexivity.
-Qed.  
-
-Lemma submap_disjoint_ex : forall D0 G1 D1 G2 D2 G3 D3,
-    Pattern.extends G1 D1 G2 D2 = Some (G3,D3) ->
-    submap D0 D3 -> 
-    Map.Properties.Disjoint D0 D1 ->
-    submap D0 D2 /\
-      Pattern.extends G1 D1 G2 (dominus D2 D0) = Some (G3, (dominus D3 D0)).
-Proof.
-  intros.
-  unfold Pattern.extends in H.
-  destruct (Map.disjoint D2 D1 && Map.disjoint D2 G1) eqn:Hchk; try discriminate.
-  apply Bool.andb_true_iff in Hchk as [ HchkD HchkG ].
-  inversion H; subst; simpl.
-
-  pose proof (dominus_dj D2 D1 D0 HchkD).
-  pose proof (dominus_dj D2 G1 D0 HchkG).
   split.
-  { apply (submap_concat_dj D0 D2 D1); auto. }
+  { apply (submap_concat_dj D' D D0); auto. }
   {
-    unfold Pattern.extends.
-    rewrite H2.
-    rewrite H3.
-    simpl.
-    rewrite (dominus_concat_dj D2 D1 D0 H1).
-    reflexivity.
+    eapply Pattern.Extend; eauto.
+    eapply soundness_pattern_tc; eauto.
+    {
+      rewrite dominus_concat_dj; auto.
+      admit.
+    }
+    { reflexivity.}
   }
-Qed.
+Admitted.
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
@@ -639,11 +621,11 @@ Proof.
     destruct (IHe2 G1 D1 D' (Tf l) T' t He2TC) as [ IHe2D [IHe2T IHe2WT] ]. 
 
     inversion H; subst; simpl in *.  
-
-    destruct 
-      (submap_disjoint_ex D' G0 D0 G (Df l) G1 D1 HpEX IHe2D
-         (disjoint_1 D' D0 Hdj)) as [ HsdjSM HsdjEX ].
     
+    destruct
+      (soundness_pattern_extends D' G (Df l) p (tf l) G0 D0 G1 D1
+         HpTC HpEX IHe2D (disjoint_1 D' D0 Hdj)) as [ HsdjSM HsdjEX ].
+
     split.
     {
       apply (submap_trans D' (Df l) D); auto.
@@ -653,9 +635,6 @@ Proof.
       apply (submap_trans T' (Tf l) T); auto.
     }
     {
-      pose proof
-        (soundness_pattern_extends G (dominus (Df l) D') p (tf l) G0 D0 G1 (dominus D1 D')
-           HpTC HsdjEX) as Hex.
       eapply WTLetIn.
       eauto.
       eauto.
