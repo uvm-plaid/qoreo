@@ -558,6 +558,9 @@ Proof.
       pose proof (disjoint_1 (dominus D D') D0 (dominus_dj D D0 D' HchkD)).
       apply Map.Proofs.partition_concat; split; auto; reflexivity.
     }
+    {
+      apply (disjoint_1 (dominus D D') G0 (dominus_dj D G0 D' HchkG)).
+    }
     { reflexivity.}
   }
 Qed.

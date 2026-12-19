@@ -125,6 +125,7 @@ Proof.
       try reflexivity;
       auto.
   * rewrite HΔ, HΔ'; auto.
+  * rewrite HΔ; auto.
   * rewrite HΓ, HΓ'; auto.
 Qed.
   
@@ -208,7 +209,7 @@ Proof.
     (* Γ' = Γ0 ∪ Γ ⧵ dom(Δ0) *)
     assert (Var.Map.In z Γ').
     {
-      rewrite H2. autorewrite with var_db.
+      rewrite H3. autorewrite with var_db.
       right.
       split; auto.
       (* since z ∈ Δ2 and Δ2 ⊥ Δ0, therefore z∉ Δ0 *)
