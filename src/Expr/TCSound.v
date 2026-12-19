@@ -566,12 +566,14 @@ Proof.
   pose proof (dominus_dj D2 G1 D0 HchkG).
   split.
   { apply (submap_concat_dj D0 D2 D1); auto. }
-  { unfold Pattern.extends.
+  {
+    unfold Pattern.extends.
     rewrite H2.
     rewrite H3.
     simpl.
     rewrite (dominus_concat_dj D2 D1 D0 H1).
     reflexivity.
+  }
 Qed.
     
 Lemma soundness : forall e G D D' T T' t,
