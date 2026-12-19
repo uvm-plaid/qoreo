@@ -388,11 +388,25 @@ Proof.
   discriminate.
 Qed.
 
-(* Jennifer: disjointness lemma. *)
+(* Jennifer: disjointness lemmas. *)
 Lemma disjoint_1 : forall {X} (m1 m2 : Var.Map.t X),
     Map.disjoint m1 m2 = true -> Map.Properties.Disjoint m1 m2.
 Proof.
 Admitted.
+
+Lemma submap_concat_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
+    submap m1 (Map.concat m2 m3) ->
+    Map.Properties.Disjoint m1 m3 ->
+    submap m1 m2.
+Proof.
+Admitted.
+
+Lemma dominus_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Map.disjoint m1 m2 = true ->
+    Map.disjoint (dominus m1 m3) m2 = true.
+Proof.
+Admitted.
+
 
 (* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
@@ -537,8 +551,22 @@ Lemma submap_disjoint_ex : forall D0 G1 D1 G2 D2 G3 D3,
       Pattern.extends G1 D1 G2 (dominus D2 D0) = Some (G3, (dominus D3 D0)).
 Proof.
   intros.
+  unfold Pattern.extends in H.
+  destruct (Map.disjoint D2 D1 && Map.disjoint D2 G1) eqn:Hchk; try discriminate.
+  apply Bool.andb_true_iff in Hchk as [ HchkD HchkG ].
+  inversion H; subst; simpl.
 
+  pose proof (dominus_dj D2 D1 D0 HchkD).
+  pose proof (dominus_dj D2 G1 D0 HchkG).
+  split.
+  { apply (submap_concat_dj D0 D2 D1); auto. }
+  { unfold Pattern.extends.
+    rewrite H2.
+    rewrite H3.
+    simpl.
 
+    (* XXX *)
+    
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
