@@ -374,21 +374,22 @@ Qed.
 Lemma some_maps : forall {X} (m : Var.Map.t X) x t,
     Var.Map.find x m = Some t -> Var.Map.MapsTo x t m.
 Proof.
-  intros X m x t Hfind.
+  intros.
   apply Var.Map.find_2.
-  exact Hfind.
+  auto.
 Qed.
 
 Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
     Var.Map.find x m = None -> ~ Var.Map.In x m.
 Proof.
-  intros X m x Hfind [e Hmaps].
+  intros.
+  intros [t Hmaps].
   apply Var.Map.find_1 in Hmaps.
-  rewrite Hfind in Hmaps.
+  rewrite H in Hmaps.
   discriminate.
 Qed.
 
-(* Jennifer: disjointness lemmas. *)
+(* Jennifer: BEGIN disjointness lemmas. *)
 Lemma disjoint_1 : forall {X} (m1 m2 : Var.Map.t X),
     Map.disjoint m1 m2 = true -> Map.Properties.Disjoint m1 m2.
 Proof.
@@ -412,6 +413,7 @@ Lemma dominus_concat_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
     Var.Map.Equal (dominus (Map.concat m1 m2) m3) (Map.concat (dominus m1 m3) m2). 
 Proof.
 Admitted.
+(* END disjointness lemmas. *)
   
 (* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
 Lemma typ_eqb_eq : forall t1 t2,
