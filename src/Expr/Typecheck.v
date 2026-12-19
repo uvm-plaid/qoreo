@@ -37,19 +37,6 @@ Module Pattern.
       Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
     else None.
   
-  (* Check if all the linear variables in p are disjoint from the environment D *)
-  Fixpoint disjoint (D : Var.Map.t Expr.Typ.t) (p : Pattern.t) : bool :=
-    match p with
-    | Pattern.Var x =>
-        match Var.Map.find x D with
-        | Some _ => false
-        | None => true
-        end
-    | Pattern.Bang _ => true
-    | Pattern.Unit => true
-    | Pattern.Pair p1 p2 => disjoint D p1 && disjoint D p2
-    end.
-
 End Pattern.
 
 (*

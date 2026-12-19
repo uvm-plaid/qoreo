@@ -383,7 +383,8 @@ Lemma none_nmaps : forall {X} (m : Var.Map.t X) x,
     Var.Map.find x m = None -> ~ Var.Map.In x m.
 Proof.
   intros.
-  intros [t Hmaps].
+  intros HIn.
+  destruct HIn as [t Hmaps].
   apply Var.Map.find_1 in Hmaps.
   rewrite H in Hmaps.
   discriminate.
