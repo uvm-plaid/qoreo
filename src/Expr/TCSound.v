@@ -552,11 +552,12 @@ Proof.
     eapply soundness_pattern_tc; eauto.
     {
       rewrite dominus_concat_dj; auto.
-      admit.
+      pose proof (disjoint_1 (dominus D D') D0 (dominus_dj D D0 D' HchkD)).
+      apply Map.Proofs.partition_concat; split; auto; reflexivity.
     }
     { reflexivity.}
   }
-Admitted.
+Qed.
     
 Lemma soundness : forall e G D D' T T' t,
     typecheck G D T e = Some {| Df := D'; Tf := T'; tf := t |} ->
