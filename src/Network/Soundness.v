@@ -47,67 +47,130 @@ Lemma remove_domain_eq : forall p X (σ : ChorEnv.t X) A,
       Var.simplify.
 Qed.
 
+Lemma subst_unit : forall s σ,
+  Network.Process.Equal (Network.Process.subst σ (EPP.Shape.unit s)) (EPP.Shape.unit s).
+Proof.
+  induction s; intros; simpl; try reflexivity.
+  rewrite IHs1, IHs2. reflexivity.
+Qed.
 
-Lemma subst_local : forall C A σ,
+Ltac compare_in_next :=
+  match goal with
+  | [ |- context[Actor.Map.FSetProofs.in_dec ?A ?X]] =>
+    let Hin := fresh "Hin" in
+    destruct (Actor.Map.FSetProofs.in_dec A X)
+      as [Hin | Hin]
+  end.
+
+
+Lemma epp_unit_pattern : forall p s A,
+  EPP.Shape.WellFormedPattern p s ->
+  ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
+  EPP.Pattern.epp A p = EPP.Shape.unit_pat s.
+Proof.
+  intros ? ? ? HWF.
+  induction HWF; intros Hin; simpl in *; auto.
+  * Actor.simplify.
+  * Actor.simplify.
+    rewrite IHHWF1, IHHWF2; auto.
+Qed.
+
+
+Lemma vars_unit_pat : forall s,
+  Var.FSet.Equal (Expr.Pattern.vars (EPP.Shape.unit_pat s)) Var.FSet.empty.
+Proof.
+  induction s; simpl; Var.simplify.
+  rewrite IHs1, IHs2. intros z. Var.solve.
+Qed.
+
+
+Lemma subst_local : forall C s A σ,
+  EPP.Shape.WellFormedChoreography C s ->
   Network.Process.Equal
-    (EPP.Process.epp A (Choreography.subst σ C))
+    (EPP.Process.epp A (Choreography.subst σ C) s)
   (* Note, since SendIf has an FSet of actors in it, equality must be replaced by something that respects equivalence of actor sets *)
-    (Network.Process.subst (σ!!A) (EPP.Process.epp A C)).
+    (Network.Process.subst (σ!!A) (EPP.Process.epp A C s)).
 Proof.
   induction C; intros; simpl; auto.
-  * rewrite IHC1; rewrite IHC2.
-    apply Network.Process.CLetIn; try reflexivity.
-    f_equiv.
-    rewrite remove_domain_eq.
-    reflexivity.
+  * inversion H; subst; clear H.
+    compare_in_next;
+      rewrite actors_subst_eq in *;
+      compare_in_next; try contradiction;
+      simpl.
+    + 
+      erewrite EPP.Shape.of_typ_pat; eauto.
+      rewrite IHC1, IHC2; auto.
+      apply Network.Process.CLetIn; try reflexivity.
+      f_equiv.
+      rewrite remove_domain_eq.
+      reflexivity.
+    + rewrite IHC2; auto.
+      rename t into p.
+      f_equiv; auto.
+
+      rewrite remove_domain_eq.
+      
+      assert (~ Actor.FSet.In A (Choreography.Pattern.actors p)).
+      {
+        erewrite EPP.Shape.in_pat_in_shape_iff; eauto.
+        intros Hin'.
+        eapply EPP.Shape.in_choreography_in_shape in Hin';
+          eauto.
+      }
+
+      assert (Hp : EPP.Pattern.epp A p = EPP.Shape.unit_pat s1).
+      {
+        apply epp_unit_pattern; auto.
+      }
+      rewrite Hp.
+      assert (Hvars : Var.FSet.Equal (Expr.Pattern.vars (EPP.Shape.unit_pat s1)) Var.FSet.empty).
+      { apply vars_unit_pat. }
+
+      rewrite Hvars.
+      rewrite Var.Map.FSetProofs.setminus_empty.
+      reflexivity.
       
   * Actor.simplify.
   * reflexivity.
-  * rewrite IHC1, IHC2; reflexivity.
+  * inversion H; subst; clear H.
+    rewrite IHC1, IHC2; auto; try reflexivity.
   * Actor.simplify.
   * Actor.simplify.
   * 
     rename t into B.
+    inversion H; subst; clear H.
     simpl.
     Actor.simplify.
     { (* A = B *)
-      rewrite IHC1, IHC2.
+      rewrite IHC1, IHC2; auto.
       simpl.
       repeat rewrite actors_subst_eq.
       reflexivity.
     }
-    repeat match goal with
-    | [ |- context[Actor.Map.FSetProofs.in_dec ?A ?X ]]  =>
-      destruct (Actor.Map.FSetProofs.in_dec A X) as [? | ?]
-    end; Actor.simplify.
+    compare_in_next; Actor.simplify.
     {
-      simpl. 
-      rewrite IHC1, IHC2.
+      rewrite IHC1, IHC2; auto.
+      compare_in_next. 
+      2:{ Actor.simplify. exfalso.
+        repeat rewrite actors_subst_eq in *.
+        apply Hin. split; auto.
+      }
+      Actor.simplify.
+    }
+    {
+      repeat rewrite actors_subst_eq in *.
+      compare_in_next. 
+      { Actor.simplify. }
+      Actor.simplify.
+      Search Network.Process.subst EPP.Shape.unit.
+      rewrite subst_unit.
       reflexivity.
-    }
-    {
-      exfalso.
-      apply n.
-      repeat rewrite actors_subst_eq in H.
-      destruct H; auto.
-    }
-    {
-      exfalso.
-      apply n.
-      repeat rewrite actors_subst_eq.
-      destruct H; auto.
     }
 Qed.
 
 
-Fixpoint unit_pattern (T : Choreography.Typ.t) : Expr.Pattern.t :=
-  match T with
-  | Choreography.Typ.Local _ _ | Choreography.Typ.Unit => 
-    Expr.Pattern.Unit
-  | Choreography.Typ.Tensor T1 T2 =>
-    Expr.Pattern.Pair (unit_pattern T1) (unit_pattern T2)
-  end.
 
+(*
 Fixpoint unit_process (T : Choreography.Typ.t) : Network.Process.t :=
   match T with
   | Choreography.Typ.Local _ _ | Choreography.Typ.Unit => 
@@ -115,18 +178,8 @@ Fixpoint unit_process (T : Choreography.Typ.t) : Network.Process.t :=
   | Choreography.Typ.Tensor T1 T2 =>
     Network.Process.Pair (unit_process T1) (unit_process T2)
   end.
+  *)
 
-Lemma epp_unit_pattern : forall G D p τ A,
-  Choreography.Pattern.WellTyped G D p τ ->
-  ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
-  EPP.Pattern.epp A p = unit_pattern τ.
-Proof.
-  intros ? ? ? ? ? HWT.
-  induction HWT; intros Hin; simpl in *; auto.
-  * Actor.simplify.
-  * Actor.simplify.
-    rewrite IHHWT1, IHHWT2; auto.
-Qed.
 
 Lemma EquivStep : forall P1 P2,
   Network.Process.EquivR P1 P2 ->
@@ -138,33 +191,46 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma LetIn_unit_equiv : forall T P,
+Lemma LetIn_unit_equiv : forall s P,
   Network.Process.Equiv
-    (Network.Process.LetIn (unit_pattern T) (unit_process T) P)
+    (Network.Process.LetIn (EPP.Shape.unit_pat s) (EPP.Shape.unit s) P)
     P.
 Proof.
-  induction T; intros P; simpl.
+  induction s; intros P; simpl.
   * apply EquivStep. constructor.
   * apply EquivStep. constructor.
-  * rewrite <- (IHT1 P) at 2.
-    rewrite <- (IHT2 P) at 2.
+  * rewrite <- (IHs1 P) at 2.
+    rewrite <- (IHs2 P) at 2.
     apply EquivStep. constructor.
 Qed.
-
-Lemma epp_unit_process : forall G D T C τ A,
-  Choreography.WellTyped G D T C τ ->
-  ~ Actor.FSet.In A (Choreography.actors C) ->
+Lemma LetIn_unit_equiv' : forall p P1 P2 s,
+  p = EPP.Shape.unit_pat s ->
+  Network.Process.Equiv P1 (EPP.Shape.unit s) ->
   Network.Process.Equiv
-    (EPP.Process.epp A C)
-    (unit_process τ).
+    (Network.Process.LetIn p P1 P2)
+    P2.
+Admitted.
+
+
+Lemma epp_unit_process : forall C s A,
+  EPP.Shape.WellFormedChoreography C s ->
+  ~ Actor.FSet.In A (Choreography.actors C) ->
+  Network.Process.Equal
+    (EPP.Process.epp A C s)
+    (EPP.Shape.unit s).
 Proof.
-  intros ? ? ? ? ? ? HWT.
+  intros ? ? ? HWT.
   induction HWT; simpl; intros Hin; auto.
   * simpl in *. Actor.simplify.
-    inversion H; subst; clear H.
+    
     erewrite epp_unit_pattern; eauto.
-    rewrite IHHWT1; auto.
-    rewrite LetIn_unit_equiv; auto.
+    replace (EPP.Shape.of_pat p) with s1.
+    2:{
+      erewrite EPP.Shape.of_typ_pat; eauto.
+    }
+    compare_in_next; try contradiction.
+    rewrite IHHWT2; auto.
+    reflexivity.
 
   * Actor.simplify.
   * reflexivity.
@@ -174,31 +240,123 @@ Proof.
   * Actor.simplify.
   * Actor.simplify.
   * Actor.simplify.
-
-    repeat match goal with
-    | [ |- context[Actor.Map.FSetProofs.in_dec ?A ?X ]]  =>
-      destruct (Actor.Map.FSetProofs.in_dec A X) as [? | ?]
-    end; Actor.simplify.
+    compare_in_next; Actor.simplify.
 Qed.
 
-Lemma epsilon_step_sound : forall C T ρ C' T' ρ' A,
+
+Lemma WFP_of_pat : forall p,
+    EPP.Shape.WellFormedPattern p (EPP.Shape.of_pat p).
+Proof.
+  induction p; simpl; constructor; auto.
+Qed.
+
+
+
+Lemma Equal_Equiv : forall P1 P2,
+  Network.Process.Equal P1 P2 ->
+  Network.Process.Equiv P1 P2.
+Admitted.
+
+Lemma step_actors_subset : forall C T ρ l C' T' ρ',
+  Choreography.step C T ρ l C' T' ρ' ->
+  Actor.FSet.Subset
+      (Choreography.actors C')
+      (Choreography.actors C).
+Admitted.
+
+Lemma in_shape_in_chor : forall C s,
+  EPP.Shape.WellFormedChoreography C s ->
+  Actor.FSet.Subset
+    (EPP.Shape.actors s)
+    (Choreography.actors C).
+    
+Admitted.
+
+Lemma WF_preservation : forall C T cfg l C' T' cfg',
+  Choreography.step C T cfg l C' T' cfg' ->
+  forall s,
+  EPP.Shape.WellFormedChoreography C s <->
+  EPP.Shape.WellFormedChoreography C' s.
+Admitted.
+
+Lemma epsilon_step_sound : forall C T ρ C' T' ρ',
   Choreography.step C T ρ
     Choreography.Label.Epsilon
     C' T' ρ' ->
+  forall A s,
+  EPP.Shape.WellFormedChoreography C s ->
   Network.Process.Equiv
-    (EPP.Process.epp A C)
-    (EPP.Process.epp A C').
+    (EPP.Process.epp A C s)
+    (EPP.Process.epp A C' s).
 Proof.
-  intros.
-  dependent induction H; subst; simpl in *.
-  * rewrite IHstep; auto. reflexivity.
-  * apply EquivStep. constructor.
-  * apply EquivStep. constructor.
-  * rewrite IHstep; auto.
+  intros ? ? ? ? ? ? Hstep.
+  dependent induction Hstep;
+    subst; simpl in *; intros ? ? HWF;
+    inversion HWF; subst; clear HWF.
+  * compare_in_next.
+    + (* A ∈ C1 *)
+      erewrite EPP.Shape.of_typ_pat; eauto.
+      compare_in_next.
+      { rewrite IHHstep; auto. reflexivity. }
+      { (* A ∈ C1, A ∉ C1' *)
+        (* then [C1]_A -eps-> () *)
+        assert (HWF' : EPP.Shape.WellFormedChoreography C1' s1).
+        { 
+          erewrite <- WF_preservation; eauto.
+        }
+        eapply LetIn_unit_equiv'.
+        { (* goal: [p]_A = unit *)
+          eapply epp_unit_pattern; eauto.
+          intros Hinp.
+          eapply EPP.Shape.in_pat_in_shape_iff in Hinp; eauto.
+          erewrite in_shape_in_chor in Hinp; eauto.
+        }
+        { (* goal: [C1]_A == unit *)
+          erewrite IHHstep; eauto.
+          apply Equal_Equiv.
+          eapply epp_unit_process; eauto.
+        }
+      }
+    + (* A ∉ C1 *)
+      assert (~ Actor.FSet.In A (Choreography.actors C1')).
+      {
+        erewrite step_actors_subset; eauto.
+      }
+      compare_in_next; try contradiction.
+      reflexivity.
+
+  * inversion H5; subst; clear H5.
+    inversion H7; subst; clear H7.
+    repeat compare_in_next;
+      Actor.simplify.
+    + apply EquivStep. constructor.
+    + 
+      eapply Network.Process.CongTrans.
+      { apply EquivStep. constructor. }
+      f_equiv.
+      (* goal: let [p2]_A = [v2]_A in [C]_A
+            =eps=> [C]_A *)
+      Search Network.Process.LetIn Network.Process.Equiv.
+
+      admit (* we're getting there *).
+    + admit (* similar to the previous case *).
+
+  * compare_in_next.
+    { exfalso.
+      contradict Hin.
+      rewrite Actor.Map.FSetProperties.empty_iff. auto.
+    }
     reflexivity.
-  * rewrite IHstep; auto. reflexivity.
-  * rewrite IHstep; auto. reflexivity.
-Qed.
+  * compare_in_next.
+    2:{ eapply IHHstep; eauto. }
+    erewrite IHHstep; eauto. reflexivity.
+    (*rewrite IHstep; auto.
+    reflexivity.*)
+  * rewrite IHHstep; auto.
+    reflexivity.
+
+  * rewrite IHHstep; auto. reflexivity.
+Admitted.
 
 
 #[global] Instance substProper :
@@ -274,51 +432,31 @@ Qed.
 
 Lemma value_ret_value : forall V,
   Choreography.Val V ->
-  forall B, exists v, 
+  forall B s, EPP.Shape.WellFormedChoreography V s ->
+  exists v, 
     Network.Process.Equiv
-      (EPP.Process.epp B V)
+      (EPP.Process.epp B V s)
       (Network.Process.Ret v)
     /\ Expr.Val v.
 Proof.
   intros V HV.
-  induction HV; intros B; simpl.
+  induction HV; intros B s HWT; simpl.
   * Actor.simplify.
     { eexists; split; eauto. reflexivity. }
     { eexists; split. reflexivity. constructor. }
   * eexists; split. reflexivity. constructor.
-  * destruct (IHHV1 B) as [v1' [IHV1 ?]].
-    destruct (IHHV2 B) as [v2' [IHV2 ?]].
+  * inversion HWT; subst; clear HWT.
+    ChorEnv.specialize_with B.
+
+    Var.simplify.
+    destruct (IHHV1 B s1) as [v1' [IHV1 ?]]; auto.
+    destruct (IHHV2 B s2) as [v2' [IHV2 ?]]; auto.
     exists (Expr.Pair v1' v2').
     split.
     { rewrite IHV1, IHV2. apply EquivStep. constructor. }
     { constructor; auto. }
 Qed.
 
-Lemma in_typ_in_chor : forall G D T C tau A,
-  Choreography.WellTyped G D T C tau ->
-  Actor.FSet.In A (Choreography.Typ.actors tau) ->
-  Actor.FSet.In A (Choreography.Choreography.actors C).
-Proof.
-  intros G D T C tau A HWT.
-  induction HWT; simpl; intros Hin;
-    Actor.simplify.
-Qed.
-
-Lemma in_typ_in_pat_iff : forall G D p tau A,
-  Choreography.Pattern.WellTyped G D p tau ->
-  Actor.FSet.In A (Choreography.Typ.actors tau)
-  <->
-  Actor.FSet.In A (Choreography.Pattern.actors p).
-Proof.
-  intros G D p tau A HWT.
-  induction HWT; simpl; Actor.simplify.
-Qed.
-
-
-Lemma Equal_Equiv : forall P1 P2,
-  Network.Process.Equal P1 P2 ->
-  Network.Process.Equiv P1 P2.
-Admitted.
 
 Lemma equiv_step_LetInC1 : forall p P1 P2 l l' p' P1' P2',
     equiv_step P1 l P1' ->
@@ -348,16 +486,16 @@ Proof.
 Qed.
 
 
-Lemma equiv_step_LetInC2 : forall p P1 P2 l P1' P2' tau,
+Lemma equiv_step_LetInC2 : forall p P1 P2 l P1' P2' s,
     equiv_step P2 l P2' ->
-    Network.Process.Equiv P1 (unit_process tau) ->
-    Network.Process.Equiv P1' (unit_process tau) ->
-    p = unit_pattern tau ->
+    Network.Process.Equiv P1 (EPP.Shape.unit s) ->
+    Network.Process.Equiv P1' (EPP.Shape.unit s) ->
+    p = EPP.Shape.unit_pat s ->
     equiv_step (Network.Process.LetIn p P1 P2)
                 l
                 (Network.Process.LetIn p P1' P2').
 Proof.
-  intros p P1 P2 l P1' P2' tau Hstep H1 H1' Hp; subst.
+  intros p P1 P2 l P1' P2' s Hstep H1 H1' Hp; subst.
   destruct Hstep as [P0 [P0' [H0 [Hstep0 H0']]]].
   
   exists P0.
@@ -413,28 +551,77 @@ Proof.
   * rewrite HP1. rewrite H0. reflexivity.
   * apply Network.Process.PairC2; auto.
   * rewrite H0'. rewrite HP2. reflexivity.
-Qed. 
+Qed.
  
 Lemma local_step_sound_eq :forall C T ρ A C' T' ρ',
   Choreography.step C T ρ
     (Choreography.Label.Loc A)
     C' T' ρ' ->
-  forall G D T0 τ, Choreography.WellTyped G D T0 C τ ->
+  forall s, EPP.Shape.WellFormedChoreography C s ->
   equiv_step
-    (EPP.Process.epp A C)
+    (EPP.Process.epp A C s)
     (Network.Label.Internal (T!!A) ρ (T'!!A) ρ')
-    (EPP.Process.epp A C').
+    (EPP.Process.epp A C' s).
 Proof.
   intros ? ? ? ? ? ? ? H.
-  dependent induction H; intros ? ? ? ? HWT; simpl in *.
+  dependent induction H; intros ? HWT; simpl in *.
 
   * inversion HWT; subst; clear HWT.
-    assert (IH : equiv_step (EPP.Process.epp A C1)
+    assert (IH : equiv_step (EPP.Process.epp A C1 s1)
                     (Network.Label.Internal (T!!A) cfg (T'!!A) cfg')
-                    (EPP.Process.epp A C1')).
+                    (EPP.Process.epp A C1' s1)).
     { eapply IHstep; eauto. }
+    replace (EPP.Shape.of_pat p) with s1.
+    2:{ erewrite EPP.Shape.of_typ_pat; eauto. }
+    compare_in_next.
+    + (* A ∈ C1 *)
+      compare_in_next.
+      ++ (* A ∈  C1' *)
+        eapply equiv_step_LetInC1; eauto;
+          try reflexivity.
+      ++ (* A ∉ C1' *)
+        
+        (* let [p] = [C1] in [C2]
+           -eps-> let [p] = P0 in [C2]
+           -l-> let [p] = P0' in [C2]
+          where
+          [C1'] -eps-> P0'
+        *)
+        (*
+          since A ∉ C1', we know
+          [C1']_A = ()       <-- actually Equal here
+          so P0' = () as well
+        *)
+        (* Thus
+           let [p] = [C1] in [C2]
+           -eps-> let [p] = P0 in [C2]
+           -l-> let [p] = P0' in [C2]
+              = let () = () in [C2]
+           -eps-> [C2] BUT WE NEED THE OTHER WAY...
+        *)
+        destruct IH as [P0 [P0' [HP0 [IH HP0']]]].
+        exists (Network.Process.LetIn (EPP.Pattern.epp A p) P0 (EPP.Process.epp A C2 s)).
+        exists (Network.Process.LetIn (EPP.Pattern.epp A p) P0' (EPP.Process.epp A C2 s)).
+        repeat split.
+        - f_equiv. auto.
+        - constructor; auto. reflexivity.
+        -
+
+
+
+        eapply equiv_step_Proper'
+          with (P1' := Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1 s1) (EPP.Process.epp A C2 s))
+               (P2' := Network.Process.LetIn (EPP.Shape.unit_pat s1) (EPP.Shape.unit s1) (EPP.Process.epp A C2 s));
+        try reflexivity.
+        2:{
+          
+        }
+
+
+    + (* A ∉ C1 *)
     eapply equiv_step_LetInC1; eauto;
       try reflexivity.
+    erewrite EPP.Shape.of_typ_pat; eauto.
 
   * Actor.simplify.
     apply step_equiv_step.
@@ -447,24 +634,23 @@ Proof.
        that [[C1]]_A == ()??
        *)
     inversion HWT; subst; clear HWT.
-    inversion H5; subst; clear H5.
     assert (Hdisj : ~ Actor.FSet.In A (Choreography.Choreography.actors C1)).
     { intros Hin. apply (H0 A). Actor.simplify. }
 
     (* epp A C1 -eps-> () *)
-    assert (HC1 : Network.Process.Equiv (EPP.Process.epp A C1) (unit_process tau)).
+    assert (HC1 : Network.Process.Equiv (EPP.Process.epp A C1 s1) (EPP.Shape.unit s1)).
     {
       eapply epp_unit_process; eauto.
     }
     erewrite epp_unit_pattern; eauto.
     2:{
-      erewrite <- in_typ_in_pat_iff; eauto.
-      intros Hin.
-      eapply in_typ_in_chor in Hin; eauto.
+      erewrite EPP.Shape.in_pat_in_shape_iff; eauto.
+      erewrite EPP.Shape.in_choreography_in_shape; eauto.
     }
+    erewrite EPP.Shape.of_typ_pat; eauto.
     eapply equiv_step_Proper'
-      with (P1' := EPP.Process.epp A C2)
-           (P2' := EPP.Process.epp A C2');
+      with (P1' := EPP.Process.epp A C2 s)
+           (P2' := EPP.Process.epp A C2' s);
       eauto;
       try reflexivity.
     {
@@ -487,10 +673,10 @@ Proof.
 
   * (* Because C1 is a value, [C1]_A = Ret v1 for a value v1. *) 
     inversion HWT; subst; clear HWT.
-    apply value_ret_value with (B := A) in H.
-    destruct H as [v [Hv Hval]].
+    rename H3 into HWF1, H5 into HWF2.
+    apply value_ret_value with (B := A) in HWF1; auto.
+    destruct HWF1 as [v [Hv Hval]].
     eapply equiv_step_PairC2; eauto.
-
 
   * Actor.simplify.
     + (* A = B *) 
@@ -513,18 +699,21 @@ Lemma local_step_sound_neq : forall C T ρ C' T' ρ' A,
   Choreography.step C T ρ
     Choreography.Label.Epsilon
     C' T' ρ' ->
+  forall s,
   Network.Process.Equiv
-    (EPP.Process.epp A C)
-    (EPP.Process.epp A C').
+    (EPP.Process.epp A C s)
+    (EPP.Process.epp A C' s).
 Proof.
   intros ? ? ? ? ? ? ? H.
-  dependent induction H; subst; simpl.
+  dependent induction H; intros; subst; simpl.
   * rewrite IHstep; auto. reflexivity.
   * apply EquivStep. constructor. 
   * apply EquivStep. constructor. 
   * rewrite IHstep; auto. reflexivity.
-  * rewrite IHstep; auto. reflexivity.
-  * rewrite IHstep; auto. reflexivity.
+  * destruct s; try reflexivity.
+    rewrite IHstep; auto. reflexivity.
+  * destruct s; try reflexivity.
+    rewrite IHstep; auto. reflexivity.
 Qed.   
 
 
@@ -538,7 +727,7 @@ Proof.
       destruct (Var.Map.FSetProofs.in_dec x (Expr.Pattern.vars t0)) as [Hin | Hin].
       + Var.simplify.
       + Var.solve.
-      + simpl. Search Var.FSet.In Var.FSet.empty.
+      + simpl.
         rewrite Var.Map.FSetProperties.empty_iff.
         intuition.
     * rewrite Var.Map.FSetProperties.empty_iff.
@@ -566,12 +755,12 @@ Proof.
       auto.
 Qed.
 
-Lemma epp_subst : forall C B σ,
+Lemma epp_subst : forall C B σ s,
     Network.Process.Equal
-      (EPP.Process.epp B (Choreography.subst σ C))
-      (Network.Process.subst (ChorEnv.find B σ) (EPP.Process.epp B C)).
+      (EPP.Process.epp B (Choreography.subst σ C) s)
+      (Network.Process.subst (ChorEnv.find B σ) (EPP.Process.epp B C s)).
 Proof.
-    induction C; intros B σ; simpl; auto;
+    induction C; intros B σ s; simpl; auto;
         try (repeat Actor.Map.Tactics.reduce_eq_dec;
              subst; auto; fail).
     * (* LetIn *)
@@ -587,7 +776,8 @@ Proof.
     * Actor.simplify.
     * reflexivity.
 
-    * rewrite IHC1, IHC2.
+    * destruct s; try reflexivity.
+      rewrite IHC1, IHC2.
       reflexivity.
     * Actor.simplify.
     * Actor.simplify.
@@ -607,6 +797,10 @@ Proof.
         destruct (Actor.Map.FSetProofs.in_dec A X)
           as [Hin | Hin]
       end; auto.
+      2:{
+        rewrite subst_unit.
+        reflexivity.
+      }
       Actor.simplify.
       rewrite IHC1, IHC2.
       simpl.
@@ -615,57 +809,59 @@ Qed.
 
 Lemma epp_val : forall A C,
     Choreography.Val C ->
-    Network.Process.Val (EPP.Process.epp A C).
+    forall s,
+    Network.Process.Val (EPP.Process.epp A C s).
 Proof.
     intros ? C HC.
-    induction HC; simpl;
+    induction HC; intros; simpl;
       try repeat constructor; auto.
     Actor.simplify; repeat constructor; auto.
+    destruct s; auto; repeat constructor; auto.
 Qed.
 
 #[global] Instance equiv_step_Proper :
   Proper (Network.Process.Equal ==> Network.Label.Equiv ==> Network.Process.Equal ==> iff) equiv_step.
 Admitted.
 
-Lemma equiv_step_delay : forall A G0 D0 T0  p C1 C2 tau0 P2 l P2',
+Lemma equiv_step_delay : forall A p C1 s1 P2 l P2',
   ~ Actor.FSet.In A (Choreography.Choreography.actors C1) ->
-  Choreography.Choreography.WellTyped G0 D0 T0 (Choreography.Choreography.LetIn p C1 C2) tau0 ->
+  EPP.Shape.WellFormedPattern p s1 ->
+  EPP.Shape.WellFormedChoreography C1 s1 ->
+
   equiv_step P2 l P2' ->
   equiv_step
-    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1) P2)
+    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2)
     l
-    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1) P2').
+    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2').
 Proof.
-      intros A G0 D0 T0 p C1 C2 tau0 P2 l P2'.
-      intros Hin HWT Hequiv.
-      inversion HWT; subst; clear HWT.
-      inversion H3; subst; clear H3.
+    intros A p C1 s P2 l P2'.
+    intros Hin Hp HWT Hequiv.
 
-      assert (HC1 : Network.Process.Equiv (EPP.Process.epp A C1) (unit_process tau)).
-      {
+    assert (HC1 : Network.Process.Equiv (EPP.Process.epp A C1 s) (EPP.Shape.unit s)).
+    {
         erewrite epp_unit_process; eauto.
         reflexivity.
-      }
-      eapply equiv_step_LetInC2; eauto.
+    }
+    eapply equiv_step_LetInC2; eauto.
 
-      eapply epp_unit_pattern; eauto.
-      { rewrite <- in_typ_in_pat_iff; eauto.
-        intros Hin0.
-        eapply in_typ_in_chor in Hin0; eauto.
-      }
+    eapply epp_unit_pattern; eauto.
+    { erewrite EPP.Shape.in_pat_in_shape_iff; eauto.
+      
+      rewrite EPP.Shape.in_choreography_in_shape; eauto.
+    }
 Qed.
 
-Lemma equiv_step_pair_delay : forall A C1 G0 D0 T0 P2 l P2' tau0,
+Lemma equiv_step_pair_delay : forall A C1 P2 l P2' s,
   Choreography.Val C1 ->
-  Choreography.Choreography.WellTyped G0 D0 T0 C1 tau0 ->
+  EPP.Shape.WellFormedChoreography C1 s ->
   equiv_step P2 l P2' ->
   equiv_step
-    (Network.Process.Pair (EPP.Process.epp A C1) P2)
+    (Network.Process.Pair (EPP.Process.epp A C1 s) P2)
     l
-    (Network.Process.Pair (EPP.Process.epp A C1) P2').
+    (Network.Process.Pair (EPP.Process.epp A C1 s) P2').
 Proof.
     intros.
-    apply value_ret_value with (B := A) in H.
+    eapply value_ret_value with (B := A) in H; eauto.
     destruct H as [v [Hequiv Hval]].
     eapply equiv_step_PairC2; eauto.
 Qed.
@@ -673,14 +869,19 @@ Qed.
 
 Lemma soundness_local : forall C A refs cfg C' refs' cfg',
     Choreography.step C refs cfg (Label.Loc A) C' refs' cfg' ->
-    forall G D T tau,
-    Choreography.WellTyped G D T C tau ->
-    equiv_step (EPP.Process.epp A C) (Network.Label.Internal (refs!!A) cfg (refs'!!A) cfg') (EPP.Process.epp A C').
+    forall s,
+    EPP.Shape.WellFormedChoreography C s ->
+    equiv_step (EPP.Process.epp A C s)
+      (Network.Label.Internal (refs!!A) cfg (refs'!!A) cfg')
+      (EPP.Process.epp A C' s).
 Proof.
     intros ? ? ? ? ? ? ? Hstep.
-    dependent induction Hstep; intros G D T0 tau HWT; simpl.
+    dependent induction Hstep; intros s HWT; simpl.
     * inversion HWT; subst; clear HWT.
       eapply equiv_step_LetInC1; eauto; try reflexivity.
+      apply IHHstep; auto.
+      erewrite EPP.Shape.of_typ_pat; eauto.
+
     * Actor.simplify.
       rewrite epp_subst. 
       ChorEnv.simplify.
@@ -689,12 +890,12 @@ Proof.
       reflexivity.
 
     * (* DELAY *)
+      inversion HWT; subst; clear HWT.
+      erewrite EPP.Shape.of_typ_pat; eauto.
+
       eapply equiv_step_delay; eauto.
       { intros Hin. apply (H A). simpl. Actor.simplify. }
 
-      inversion HWT; subst; clear HWT.
-      eapply IHHstep; eauto.
-        
 
     * Actor.simplify.
       rewrite H0. ChorEnv.simplify.
@@ -720,33 +921,34 @@ Qed.
 
 Lemma soundness_send : forall C A e B refs cfg C' refs' cfg',
     Choreography.step C refs cfg (Choreography.Label.Send A e B) C' refs' cfg' ->
-    forall G D T tau,
-    Choreography.WellTyped G D T C tau ->
+    forall s,
+    EPP.Shape.WellFormedChoreography C s ->
     A <> B ->
-    equiv_step (EPP.Process.epp A C) (Network.Label.Send e B) (EPP.Process.epp A C').
+    equiv_step (EPP.Process.epp A C s) (Network.Label.Send e B) (EPP.Process.epp A C' s).
 Proof.
   intros ? ? ? ? ? ? ? ? ? Hstep.
   dependent induction Hstep; 
-    intros G0 D0 T0 tau0 HWT Hneq; simpl.
-  * eapply equiv_step_LetInC1; eauto;
+    intros s HWT Hneq; simpl.
+  * inversion HWT; subst; clear HWT.
+    erewrite EPP.Shape.of_typ_pat; eauto.
+    eapply equiv_step_LetInC1; eauto;
       try reflexivity.
-    inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
+
   * (* DELAY *)
+    inversion HWT; subst; clear HWT.
+    erewrite EPP.Shape.of_typ_pat; eauto.
+
     eapply equiv_step_delay; eauto.
     { intros Hin. apply (H A). simpl. Actor.simplify. }
 
-    inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
-
-  * eapply equiv_step_PairC1; eauto; try reflexivity.
-    inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
+  * inversion HWT; subst; clear HWT.
+    eapply equiv_step_PairC1; eauto; try reflexivity.
     
   * inversion HWT; subst; clear HWT.
     eapply equiv_step_pair_delay; eauto.
   
-  * Actor.simplify.
+  * inversion HWT; subst; clear HWT.
+    Actor.simplify.
     apply step_equiv_step.
     constructor; auto.
     
@@ -755,41 +957,74 @@ Qed.
 Lemma soundness_receive : forall C A e B refs cfg C' refs' cfg',
     A <> B ->
     Choreography.step C refs cfg (Choreography.Label.Send A e B) C' refs' cfg' ->
-    forall G D T tau,
-    Choreography.WellTyped G D T C tau ->
-    equiv_step (EPP.Process.epp B C) (Network.Label.Receive A e) (EPP.Process.epp B C').
+    forall s,
+    EPP.Shape.WellFormedChoreography C s ->
+    equiv_step (EPP.Process.epp B C s) (Network.Label.Receive A e) (EPP.Process.epp B C' s).
 Proof.
   intros ? ? ? ? ? ? ? ? ? ? Hstep.
   dependent induction Hstep; 
-    intros G0 D0 T0 tau0 HWT; simpl.
+    intros s HWT; simpl.
   * eapply equiv_step_LetInC1; eauto;
       try reflexivity.
     inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
+    erewrite EPP.Shape.of_typ_pat; eauto.
   * (* DELAY *)
+    inversion HWT; subst; clear HWT.
+    erewrite EPP.Shape.of_typ_pat; eauto.
     eapply equiv_step_delay; eauto.
     { intros Hin. apply (H0 B). simpl. Actor.simplify. }
 
-    inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
-
-  * eapply equiv_step_PairC1; eauto; try reflexivity.
-    inversion HWT; subst; clear HWT.
-    eapply IHHstep; eauto.
+  * inversion HWT; subst; clear HWT.
+    eapply equiv_step_PairC1; eauto; try reflexivity.
     
   * inversion HWT; subst; clear HWT.
     eapply equiv_step_pair_delay; eauto.
-  
+
   * Actor.simplify.
     apply step_equiv_step.
     constructor; auto.
 Qed.
 
+(* TODO: move to Map.v *)
+Lemma setminus_Empty_Empty : forall X A (M : Var.Map.t A),
+  Var.Map.Empty M ->
+  Var.Map.Empty (Var.Map.setminus X M).
+Proof.
+  intros X A M HM.
+  unfold Var.Map.setminus.
+  rewrite Var.FSet.fold_1.
+  remember (Var.FSet.elements X) as ls eqn:Hls.
+  clear X Hls.
+  revert M HM.
+  induction ls as [ | x ls]; intros; simpl; auto.
+  apply IHls. Var.simplify.
+Qed.
+
+Lemma setminus_empty_empty : forall X A,
+  Var.Map.Equal (Var.Map.setminus X (Var.Map.empty A))
+                (Var.Map.empty A).
+Proof.
+  intros.
+  Var.solve.
+  destruct (Var.Map.FSetProofs.in_dec z X); auto.
+Qed.
+#[global] Hint Rewrite setminus_Empty_Empty : var_db.
 
 Lemma expr_subst_empty :  forall e σ,
   Var.Map.Empty σ ->
   Expr.Substitution.subst σ e = e.
-Admitted.
+Proof.
+  induction e; intros; simpl;
+    auto;
+    Var.simplify;
+    try rewrite IHe;
+    try rewrite IHe1;
+    try rewrite IHe2;
+    try rewrite IHe3;
+    auto;
+    Var.simplify.
+  * apply setminus_Empty_Empty. Var.simplify.
+Qed.
 
 Lemma process_subst_empty :  forall P σ,
   Var.Map.Empty σ ->
@@ -804,16 +1039,23 @@ Proof.
     destruct (Var.Map.FSetProofs.in_dec z (Expr.Pattern.vars t)); auto.
 Qed.
 
+(* ALMOST, except for if statements *)
 Lemma epp_step_equiv : forall C refs cfg l C' refs' cfg' D,
   Choreography.step C refs cfg l C' refs' cfg' ->
   ~ Actor.FSet.In D (Choreography.Label.actors l) ->
-  Network.Process.Equiv (EPP.Process.epp D C) (EPP.Process.epp D C').
+  forall s, EPP.Shape.WellFormedChoreography C s ->
+  Network.Process.Equiv
+      (EPP.Process.epp D C s)
+      (EPP.Process.epp D C' s).
 Proof.
-  intros ? ? ? ? ? ? ? ? Hstep Hin.
-  dependent induction Hstep; subst; simpl.
-  * rewrite IHHstep; auto. reflexivity.
-  * simpl in *. Actor.simplify.
-    transitivity (EPP.Process.epp D C).
+  intros ? ? ? ? ? ? ? ? Hstep Hin ? HWT.
+  dependent induction Hstep; subst; simpl in *;
+    try (Actor.simplify; fail);
+    inversion HWT; subst; clear HWT.
+  * rewrite IHHstep; eauto. reflexivity.
+    erewrite EPP.Shape.of_typ_pat; eauto.
+  * Actor.simplify.
+    transitivity (EPP.Process.epp D C s).
     2:{
       apply Equal_Equiv.
       rewrite subst_local.
@@ -821,10 +1063,41 @@ Proof.
       rewrite process_subst_empty; auto with var_db.
       reflexivity.
     }
+    apply EquivStep. constructor.
+  * apply EquivStep. constructor.
+  * apply EquivStep. constructor.
+  * constructor; auto; try reflexivity.
+    eapply IHHstep; eauto.
+  * constructor; try reflexivity.
+    eapply IHHstep; eauto.
+  * constructor; try reflexivity. 
+    eapply IHHstep; eauto.
+  * Actor.simplify.
+  * rewrite H0 in Hin; clear X H0.
+    Actor.simplify.
+    match goal with
+    | [ |- context [ Actor.Map.FSetProofs.in_dec ?D ?Z]] =>
+      destruct (Actor.Map.FSetProofs.in_dec D Z) as [Hin | HIn]
+    end.
+    { (* contradiction *)
+      exfalso.
+      apply H0.
+      split; auto.
+      Actor.simplify.
+    }
+    Actor.simplify.
+    (* Since D∉C1, [C1]_D == unit_process
+       same for [C2]_D
+    *)
+    assert (HC1 : Network.Process.Equiv (EPP.Process.epp D C1) (unit_process τ)).
+    { eapply epp_unit_process; eauto. }
+    assert (HC2 : Network.Process.Equiv (EPP.Process.epp D C2) (unit_process τ)).
+    { eapply epp_unit_process; eauto. }
+    destruct b; try reflexivity.
+    transitivity (unit_process τ); auto.
+    admit (* not sure here.. may need to adjust this part of epp *).
 Admitted.
 
-
-Print equiv_step.
 
 Definition network_equiv N N' := forall A P P',
   Actor.Map.MapsTo A P N ->

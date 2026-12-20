@@ -104,12 +104,12 @@ Qed.
 *)
 
 
-Lemma EPP_N_eq : forall N1 N2 C,
+Lemma EPP_N_eq : forall N1 N2 C s,
   Actor.Map.Equal N1 N2 ->
-  EPP_N C N1 ->
-  EPP_N C N2.
+  EPP_N s C N1 ->
+  EPP_N s C N2.
 Proof.
-  intros N1 N2 C Heq H1. revert N2 Heq.
+  intros N1 N2 C s Heq H1. revert N2 Heq.
   induction H1; intros N2 Heq.
   * apply EPP.Network.EPP_N_empty.
     rewrite <- Heq; auto.
@@ -120,20 +120,20 @@ Proof.
 Qed.
 
 Global Instance EPP_N_Proper :
-  Proper (eq ==> Actor.Map.Equal ==> iff) EPP_N.
+  Proper (eq ==> eq ==> Actor.Map.Equal ==> iff) EPP_N.
 Proof.
-  intros ? C ? N1 N2 HN; subst.
+  intros ? ? ? ? C ? N1 N2 HN; subst.
   split; intros;
     eapply EPP_N_eq; eauto.
   symmetry; auto.
 Qed.
 
-Lemma EPP_N_spec : forall C N,
-  EPP_N C N <->
+Lemma EPP_N_spec : forall C N s,
+  EPP_N s C N <->
   forall D PD, Actor.Map.MapsTo D PD N ->
-    Process.Equiv PD (EPP.Process.epp D C).
+    Process.Equiv PD (EPP.Process.epp D C s).
 Proof.
-  intros C N.
+  intros C N s.
   split; intros H.
   * induction H.
     { intros D PD Hmapsto.
@@ -156,7 +156,7 @@ Proof.
     { apply EPP_N_empty; auto. }
     rename x into A, e into PA.
     Actor.simplify.
-    apply (EPP_N_add C A PA).
+    apply (EPP_N_add s C A PA).
     { Actor.simplify. }
     { apply H. Actor.simplify. }
 
@@ -572,11 +572,11 @@ Ltac EPP_N_cons :=
   end.
   *)
 
-Lemma EPP_N_subst_neq : forall A σ C N,
+Lemma EPP_N_subst_neq : forall A σ C N s,
   ~ Actor.Map.In A N ->
-  EPP_N (Choreography.subst σ C) N
+  EPP_N s (Choreography.subst σ C) N
   <->
-  EPP_N C N.
+  EPP_N s C N.
 Proof.
   intros.
   repeat rewrite EPP_N_spec.
@@ -652,21 +652,21 @@ Proof.
   * eapply chor_step_Proper'; eauto. symmetry; auto. symmetry; auto.
 Qed.
 
-Lemma EPP_N_weakening : forall C N N',
+Lemma EPP_N_weakening : forall s C N N',
   (forall A PA, Actor.Map.MapsTo A PA N' -> Actor.Map.MapsTo A PA N) ->
-  EPP_N C N ->
-  EPP_N C N'.
+  EPP_N s C N ->
+  EPP_N s C N'.
 Proof.
-  intros C N N' Hsub HN.
+  intros s C N N' Hsub HN.
   rewrite EPP_N_spec in *.
   intros D PD HD.
   apply HN.
   auto.
 Qed.
 
-Lemma EPP_N_remove : forall C A N,
-  EPP_N C N -> 
-  EPP_N C (Actor.Map.remove A N).
+Lemma EPP_N_remove : forall s C A N,
+  EPP_N s C N -> 
+  EPP_N s C (Actor.Map.remove A N).
 Proof.
   intros.
   rewrite EPP_N_spec in *.
