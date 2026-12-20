@@ -104,6 +104,10 @@ Create HintDb var_db.
   #[global] Hint Rewrite Map.FSetProperties.add_iff : var_db.
   #[global] Hint Rewrite Map.FSetProperties.remove_iff : var_db.
 
+  #[global] Hint Rewrite Map.Proofs.domain_concat : var_db.
+  #[global] Hint Rewrite @Map.FSetProofs.setminus_union : var_db.
+  #[global] Hint Rewrite @Map.FSetProofs.setminus_empty_map : var_db.
+
   (** Proofs about fresh variables *)
 
   (* The operations on configurations form Proper relations *)

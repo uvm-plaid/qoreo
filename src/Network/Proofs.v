@@ -1819,19 +1819,6 @@ Qed.*) Admitted.
 
 Hint Rewrite Actor.Map.FSetProofs.find_setminus : actor_db.
 
-Lemma remove_singleton : forall A B,
-  Actor.FSet.Equal (Actor.Map.S.remove A (Actor.FSet.singleton B))
-    (if Actor.eq_dec A B then Actor.FSet.empty else Actor.FSet.singleton B).
-Proof.
-  intros A B.
-  compare A B.
-  * intros D. split; intros; Actor.simplify.
-    rewrite Actor.Map.FSetProperties.empty_iff in H. contradiction.
-  * intros D. Actor.simplify.
-    split; [intros [? ?] | intros ?]; subst; auto.
-Qed.
-Hint Rewrite remove_singleton : actor_db.
-
 Lemma EPP_cons_in_inversion : forall I C D PD,
   EPP D (Choreography.Do I C) PD ->
   Actor.FSet.In D (Choreography.Insn.actors I) ->

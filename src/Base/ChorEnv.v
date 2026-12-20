@@ -52,6 +52,13 @@ From Qoreo.Base Require Var Actor Config.
           Actor.Map.add A (Var.Map.concat (CE1!!A) (CE2!!A)) acc)
         dom ChorEnv.empty.
 
+    Lemma find_concat_env : forall X A (G1 G2 : ChorEnv.t X),
+      Var.Map.Equal
+        (ChorEnv.find A (ChorEnv.concat G1 G2))
+        (Var.Map.concat (ChorEnv.find A G1) (ChorEnv.find A G2)).
+    Admitted.
+    #[global] Hint Rewrite find_concat_env : var_db.
+
     Definition disjoint {T} (CE1 CE2 : t T) : bool :=
       Actor.FSet.for_all
         (fun A =>
