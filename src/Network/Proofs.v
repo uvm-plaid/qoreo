@@ -664,7 +664,7 @@ Proof.
   auto.
 Qed.
 
-Lemma EPP_N_remove : forall s C A N,
+Lemma EPP_N_remove : forall C A N s,
   EPP_N s C N -> 
   EPP_N s C (Actor.Map.remove A N).
 Proof.
