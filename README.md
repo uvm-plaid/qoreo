@@ -48,11 +48,8 @@ The main Rocq components are:
 
 The Network development is split by the concepts used in proofs:
 
-* `Process.v` defines process syntax, substitution, and typing, without
-  operational semantics.
-* `Cong.v` defines generic process congruence, equality, equivalence, and their
-  reusable results. `Network.v` includes these before defining process and
-  network steps.
+* `Process.v` defines process syntax, substitution, congruence, typing, operational semantics.
+* `Network.v` defines networks as maps from actors to processes, as well as network semantics.
 * `Shape.v` defines `Shape.t`, well-formed shapes, and structural shape lemmas.
 * `EPP.v` defines endpoint projection using `Shape.t`, along with type and
   pattern projections.
@@ -76,8 +73,8 @@ For example:
 From Qoreo.Base Require Import Var ChorEnv.
 From Qoreo.Network Require Import Network Shape EPP Cong.
 
-Check Shape.of_typ.
-Check Shape.well_typed_choreography_well_formed.
+Check Shape.Typ.shape.
+Check Shape.well_typed_well_formed.
 Check EPP.Typ.epp.
 Check EPP.Pattern.epp.
 Check Cong.equal_implies_equiv.
@@ -86,7 +83,7 @@ Check Var.Map.FSetProofs.setminus_union.
 Check ChorEnv.find_concat_env.
 ```
 
-In proofs, form the shape once with `Shape.of_typ τ`, use the
+In proofs, form the shape once with `Shape.Typ.shape τ`, use the
 `Shape.WellFormedChoreography` relation to carry its structural invariant,
 and use `Network.Process.Equiv` when equality up to process rewrites is
 needed. Use `Network.Process.Equal` for structural equality modulo the

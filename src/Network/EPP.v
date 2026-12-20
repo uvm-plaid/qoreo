@@ -93,7 +93,7 @@ Module Process.
     | Choreography.LetIn p C1 C2 =>
         if Actor.Map.FSetProofs.in_dec A (Choreography.actors C1)
         then Process.LetIn (Pattern.epp A p)
-                           (epp A C1 (Shape.of_pat p))
+                           (epp A C1 (Shape.Pattern.shape p))
                            (epp A C2 s)
         else epp A C2 s
 
@@ -125,16 +125,16 @@ Module Process.
         else if Actor.Map.FSetProofs.in_dec A tgts
         then Process.ReceiveIf B (epp A C1 s) (epp A C2 s)
         else (*Process.Unit*) (* depends on structure of the return type of C1/C2 *)
-        Shape.unit s
+        Shape.Process.unit s
 
     end.
 
     Lemma well_typed_unit : forall tau G D T s A,
       Var.Map.Empty D ->
       Var.Map.Empty T ->
-      s = Shape.of_typ tau ->
+      s = Shape.Typ.shape tau ->
       ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
-      Network.Process.WellTyped G D T (Shape.unit s) (Typ.epp A tau).
+      Network.Process.WellTyped G D T (Shape.Process.unit s) (Typ.epp A tau).
     Proof.
       induction tau; intros ? ? ? ? ? HD HT ? Hin;
         subst; simpl in *.
@@ -149,9 +149,9 @@ Module Process.
     Qed.
 
     Lemma project_nonparticipant_pattern_to_unit : forall p s A,
-      Shape.WellFormedPattern p s ->
+      Shape.Pattern.WellFormed p s ->
       ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
-      Pattern.epp A p = Shape.unit_pat s.
+      Pattern.epp A p = Shape.Pattern.unit s.
     Proof.
       intros ? ? ? HWF.
       induction HWF; intros Hin; simpl in *; auto.
@@ -319,7 +319,7 @@ Module Process.
 
     Lemma WT_EPP : forall G D T C τ,
     Choreography.WellTyped G D T C τ ->
-    forall s, s = Shape.of_typ τ ->
+    forall s, s = Shape.Typ.shape τ ->
     forall A,
     Process.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (ChorEnv.find A T) (epp A C s) (Typ.epp A τ).
     Proof.
@@ -334,8 +334,8 @@ Module Process.
         eapply Process.WTLetIn; eauto.
         {
             eapply IHHWT1; auto.
-            erewrite Shape.of_pattern_matches_shape; eauto.
-            eapply Shape.well_typed_pattern_well_formed; eauto.
+            erewrite Shape.Pattern.wf_eq; eauto.
+            eapply Shape.Pattern.well_typed_well_formed; eauto.
         }
         {
             econstructor; eauto.
