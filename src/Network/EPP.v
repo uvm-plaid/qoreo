@@ -3,7 +3,7 @@
 From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Import Network.
+From Qoreo.Network Require Import Network Shape.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -15,6 +15,49 @@ From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Choreography := Choreography.Choreography.
 
+Module Typ.
+  Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
+    match τ with
+    | Choreography.Typ.Local B τ' =>
+        if Actor.eq_dec A B then τ' else Expr.Typ.Unit
+    | Choreography.Typ.Unit => Expr.Typ.Unit
+    | Choreography.Typ.Tensor τ1 τ2 =>
+        Expr.Typ.Tensor (epp A τ1) (epp A τ2)
+    end.
+End Typ.
+
+Module Pattern.
+  Fixpoint epp (A : Actor.t) (pat : Choreography.Pattern.t) :
+    Expr.Pattern.t :=
+    match pat with
+    | Choreography.Pattern.Loc B p =>
+        if Actor.eq_dec A B then p else Expr.Pattern.Unit
+    | Choreography.Pattern.Unit => Expr.Pattern.Unit
+    | Choreography.Pattern.Pair pat1 pat2 =>
+        Expr.Pattern.Pair (epp A pat1) (epp A pat2)
+    end.
+
+  Lemma WT_epp : forall G D p τ,
+    Choreography.Pattern.WellTyped G D p τ ->
+    forall A,
+      Expr.Pattern.WellTyped
+        (ChorEnv.find A G) (ChorEnv.find A D) (epp A p)
+        (Typ.epp A τ).
+  Proof.
+    intros ? ? ? ? HWT.
+    induction HWT; intros B; simpl.
+    * Actor.Map.Proofs.compare B A; auto.
+      constructor.
+      + apply H. Actor.simplify.
+      + apply H0. Actor.simplify.
+    * ChorEnv.specialize_with B.
+      constructor; auto.
+      + rewrite H. auto with var_db.
+      + rewrite H0. auto with var_db.
+    * econstructor; eauto.
+  Qed.
+End Pattern.
+
 From Stdlib Require Lists.List.
 Import List.ListNotations.
 Open Scope list_scope.
@@ -22,210 +65,10 @@ Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
 
 
-Module Typ.
-
-
-  Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
-    match τ with
-    | Choreography.Typ.Local B τ' =>
-      if Actor.eq_dec A B then τ' else Expr.Typ.Unit
-    | Choreography.Typ.Unit => Expr.Typ.Unit
-    | Choreography.Typ.Tensor τ1 τ2 =>
-      Expr.Typ.Tensor (epp A τ1) (epp A τ2)
-    end.
-
-
-End Typ.
-
-Module Pattern.
-
-    Fixpoint epp (A : Actor.t) (pat : Choreography.Pattern.t) : Expr.Pattern.t :=
-    match pat with
-    | Choreography.Pattern.Loc B p =>
-        if Actor.eq_dec A B
-        then p
-        else Expr.Pattern.Unit
-    | Choreography.Pattern.Unit => Expr.Pattern.Unit
-    | Choreography.Pattern.Pair pat1 pat2 =>
-        Expr.Pattern.Pair (epp A pat1) (epp A pat2)
-    end.
-
-
-    Lemma WT_epp : forall G D p τ,
-    Choreography.Pattern.WellTyped G D p τ ->
-    forall A,
-    Expr.Pattern.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (epp A p) (Typ.epp A τ).
-    Proof.
-    intros ? ? ? ? HWT.
-    induction HWT; intros B;
-        simpl.
-    * Actor.Map.Proofs.compare B A; auto.
-        constructor.
-        { apply H. Actor.simplify. }
-        { apply H0. Actor.simplify. }
-    * ChorEnv.specialize_with B.
-        constructor; auto.
-        { rewrite H. auto with var_db. }
-        { rewrite H0. auto with var_db. }
-    * econstructor; eauto.
-    Qed.
-
-End Pattern.
 
 (* TODO: can move this to Choreography.v *)
 
-Module Shape.
-    (* A shape tells us the structure of a type/pattern without the corresponding local type/local pattern components. *)
-    Inductive t :=
-    | Loc : Actor.t -> t
-    | Unit : t
-    | Pair : t -> t -> t.
 
-    Fixpoint unit (s : t) : Process.t :=
-      match s with
-      | Loc _
-      | Unit => Network.Process.Ret Expr.Unit
-      | Pair s1 s2 => Process.Pair (unit s1) (unit s2)
-      end.
-    
-    Fixpoint unit_pat (s : t) : Expr.Pattern.t :=
-      match s with
-      | Loc _ | Unit => Expr.Pattern.Unit
-      | Pair s1 s2 => Expr.Pattern.Pair (unit_pat s1) (unit_pat s2)
-      end.
-
-    Fixpoint of_typ (tp : Choreography.Typ.t) : t :=
-        match tp with
-        | Choreography.Typ.Local A _ => Loc A
-        | Choreography.Typ.Unit => Unit
-        | Choreography.Typ.Tensor tp1 tp2 =>
-            Pair (of_typ tp1) (of_typ tp2)
-        end.
-
-    Fixpoint of_pat (p : Choreography.Pattern.t) : t :=
-      match p with
-      | Choreography.Pattern.Loc A _ => Loc A
-      | Choreography.Pattern.Unit => Unit
-      | Choreography.Pattern.Pair p1 p2 =>
-        Pair (of_pat p1) (of_pat p2)
-      end.
-
-
-    Lemma WellTyped_unit : forall tau G D T s A,
-        Var.Map.Empty D ->
-        Var.Map.Empty T ->
-        s = of_typ tau ->
-        ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
-        Process.WellTyped G D T (unit s) (Typ.epp A tau).
-    Proof.
-      induction tau; intros ? ? ? ? ? HD HT ? Hin;
-        subst; simpl in *.
-      * Actor.simplify. constructor. constructor; auto.
-      * constructor. constructor; auto.
-      * Actor.simplify.
-        econstructor.
-        + apply IHtau1; auto with var_db.
-        + apply IHtau2; auto with var_db.
-        + Var.simplify. auto with var_db.
-        + Var.simplify. auto with var_db.
-    Qed.
-
-
-    Inductive WellFormedPattern : Choreography.Pattern.t -> t -> Prop :=
-    | WFPLoc : forall A e,
-      WellFormedPattern (Choreography.Pattern.Loc A e) (Loc A)
-    | WFPUnit :
-      WellFormedPattern Choreography.Pattern.Unit Unit
-    | WFPPair : forall p1 p2 s1 s2,
-      WellFormedPattern p1 s1 ->
-      WellFormedPattern p2 s2 ->
-      WellFormedPattern (Choreography.Pattern.Pair p1 p2) (Pair s1 s2).
-
-    Inductive WellFormedChoreography : Choreography.t -> t -> Prop :=
-    | WFLetIn : forall p C1 C2 s1 s2,
-      WellFormedChoreography C1 s1 ->
-      WellFormedPattern p s1 ->
-      WellFormedChoreography C2 s2 ->
-      WellFormedChoreography (Choreography.LetIn p C1 C2) s2
-    | WFLoc : forall A e,
-      WellFormedChoreography (Choreography.Loc A e) (Loc A)
-    | WFUnit :
-      WellFormedChoreography Choreography.Unit Unit
-    | WFPair : forall C1 C2 s1 s2,
-      WellFormedChoreography C1 s1 ->
-      WellFormedChoreography C2 s2 ->
-      WellFormedChoreography (Choreography.Pair C1 C2) (Pair s1 s2)
-    | WFSend : forall A e B,
-      WellFormedChoreography (Choreography.Send A e B) (Loc B)
-    | WFEPR : forall A B,
-      WellFormedChoreography (Choreography.EPR A B) (Pair (Loc A) (Loc B))
-    | WFIf : forall A e C1 C2 s,
-      WellFormedChoreography C1 s ->
-      WellFormedChoreography C2 s ->
-      WellFormedChoreography (Choreography.If A e C1 C2) s
-    .
-
-
-    Lemma WT_WF_Pattern : forall G D p τ,
-        Choreography.Pattern.WellTyped G D p τ ->
-        WellFormedPattern p (of_typ τ).
-    Proof.
-      intros ? ? ? ? HWT.
-      induction HWT; simpl; try constructor; auto.
-    Qed.
-
-
-    Lemma WT_WF_Choreography : forall G D T C τ,
-        Choreography.WellTyped G D T C τ ->
-        WellFormedChoreography C (of_typ τ).
-    Proof.
-      intros ? ? ? ? ? HWT.
-      induction HWT; simpl; try (constructor; auto; fail).
-      * inversion H; subst; clear H.
-        econstructor; eauto.
-        eapply WT_WF_Pattern; eauto.
-    Qed.
-
-
-    Lemma of_typ_pat : forall p s,
-        WellFormedPattern p s ->
-        of_pat p = s.
-    Proof.
-        intros ? ? HWF.
-        induction HWF; simpl; auto.
-        rewrite IHHWF1, IHHWF2; auto.
-    Qed.
-
-  Fixpoint actors (s : t) : Actor.FSet.t :=
-    match s with
-    | Unit => Actor.FSet.empty
-    | Loc A => Actor.FSet.singleton A
-    | Pair s1 s2 => Actor.FSet.union (actors s1) (actors s2)
-    end.
-
-  Lemma in_pat_in_shape_iff : forall p s,
-    WellFormedPattern p s ->
-    Actor.FSet.Equal (Choreography.Pattern.actors p)
-                     (actors s).
-  Proof.
-    intros ? ? HWF.
-    induction HWF; simpl; Actor.simplify.
-    rewrite IHHWF1, IHHWF2. reflexivity.
-  Qed.
-
-  Lemma in_choreography_in_shape : forall C s,
-    WellFormedChoreography C s ->
-    Actor.FSet.Subset (actors s)
-                    (Choreography.Choreography.actors C).
-  Proof.
-    intros ? ? HWF.
-    induction HWF; intros D; simpl; Actor.simplify.
-    intros [Hin | Hin].
-    * left. apply IHHWF1; auto.
-    * right. apply IHHWF2; auto.
-  Qed.
-
-End Shape.
 
 Module Process.
 
@@ -286,40 +129,36 @@ Module Process.
 
     end.
 
-
-    (* TODO: move this to ChorEnv.v *)
-    Lemma ChorEnv_find_concat : forall X A (G1 G2 : ChorEnv.t X),
-    Var.Map.Equal
-        (ChorEnv.find A (ChorEnv.concat G1 G2))
-        (Var.Map.concat (ChorEnv.find A G1) (ChorEnv.find A G2)).
-    Admitted.
-    #[global] Hint Rewrite ChorEnv_find_concat : var_db.
-
-    (* TODO: move to Base *)
-    Lemma setminus_union : forall {A} X1 X2 (M : Var.Map.t A),
-    Var.Map.Equal
-        (Var.Map.setminus (Var.FSet.union X1 X2) M)
-        (Var.Map.setminus X1 (Var.Map.setminus X2 M)).
+    Lemma well_typed_unit : forall tau G D T s A,
+      Var.Map.Empty D ->
+      Var.Map.Empty T ->
+      s = Shape.of_typ tau ->
+      ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
+      Network.Process.WellTyped G D T (Shape.unit s) (Typ.epp A tau).
     Proof.
-    intros.
-    intros z. Var.simplify.
-    repeat match goal with
-        | [ |- context[Var.Map.FSetProofs.in_dec ?x ?X ]] =>
-        destruct (Var.Map.FSetProofs.in_dec x X); auto
-        end;
-        Var.simplify.
+      induction tau; intros ? ? ? ? ? HD HT ? Hin;
+        subst; simpl in *.
+      * Actor.simplify. constructor. constructor; auto.
+      * constructor. constructor; auto.
+      * Actor.simplify.
+        econstructor.
+        + apply IHtau1; auto with var_db.
+        + apply IHtau2; auto with var_db.
+        + Var.simplify. auto with var_db.
+        + Var.simplify. auto with var_db.
     Qed.
-    #[global] Hint Rewrite @setminus_union : var_db.
 
-    Lemma domain_concat : forall X (M1 M2 : Var.Map.t X),
-    Var.FSet.Equal
-        (Var.Map.domain (Var.Map.concat M1 M2))
-        (Var.FSet.union (Var.Map.domain M1) (Var.Map.domain M2)).
+    Lemma project_nonparticipant_pattern_to_unit : forall p s A,
+      Shape.WellFormedPattern p s ->
+      ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
+      Pattern.epp A p = Shape.unit_pat s.
     Proof.
-    intros.
-    intros x. Var.simplify.
+      intros ? ? ? HWF.
+      induction HWF; intros Hin; simpl in *; auto.
+      * Actor.simplify.
+      * Actor.simplify.
+        rewrite IHHWF1, IHHWF2; auto.
     Qed.
-    #[global] Hint Rewrite domain_concat : var_db.
 
     Lemma find_remove_domain : forall p X G0 D0 τ A (G : ChorEnv.t X),
     Choreography.Pattern.WellTyped G0 D0 p τ ->
@@ -390,13 +229,6 @@ Module Process.
     Qed.
 
 
-    Lemma partition_Empty_Empty : forall {A} (D D1 D2 : Var.Map.t A),
-    Var.Map.Partition D D1 D2 ->
-    Var.Map.Empty D1 /\ Var.Map.Empty D2
-    <->
-    Var.Map.Empty D.
-    Admitted.
-
     Lemma well_typed_not_in_empty : forall G D T C tau A,
         Choreography.WellTyped G D T C tau ->
         ~ Actor.FSet.In A (Choreography.actors C) ->
@@ -413,14 +245,14 @@ Module Process.
 
         ChorEnv.specialize_with A.
         split;
-            (erewrite <- partition_Empty_Empty;
+            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
                 [ | eauto]);
                 split; auto.
 
         (* WTS D2!A is empty *)
         (* Know D2'!A is empty and D2' == D2 ++ D0*)
         rename H7 into HD2'.
-        erewrite <- partition_Empty_Empty in HD2'; eauto.
+        erewrite <- Var.Map.Proofs.partition_empty_components_iff in HD2'; eauto.
         destruct HD2'; auto.
 
         * split.
@@ -433,7 +265,7 @@ Module Process.
 
         ChorEnv.specialize_with A.
         split;
-            (erewrite <- partition_Empty_Empty;
+            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
                 [ | eauto]);
                 split; auto.
         * split.
@@ -446,7 +278,7 @@ Module Process.
 
         ChorEnv.specialize_with A.
         split;
-            (erewrite <- partition_Empty_Empty;
+            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
                 [ | eauto]);
                 split; auto.
         { Var.simplify. Actor.simplify. auto with var_db. }
@@ -502,8 +334,8 @@ Module Process.
         eapply Process.WTLetIn; eauto.
         {
             eapply IHHWT1; auto.
-            erewrite Shape.of_typ_pat; eauto.
-            eapply Shape.WT_WF_Pattern; eauto.
+            erewrite Shape.of_pattern_matches_shape; eauto.
+            eapply Shape.well_typed_pattern_well_formed; eauto.
         }
         {
             econstructor; eauto.
@@ -557,7 +389,7 @@ Module Process.
         assert (HG' : Var.Map.Equal (ChorEnv.find A0 G) (ChorEnv.find A0 G')).
         {
           rewrite H4.
-          rewrite ChorEnv_find_concat.
+          rewrite ChorEnv.find_concat_env.
           erewrite find_remove_domain; eauto.
           Var.simplify.
           rewrite HΓ0.
@@ -668,7 +500,7 @@ Module Process.
           }
           destruct Hctx as [HD' HT'].
           
-          eapply Shape.WellTyped_unit; auto.
+          eapply well_typed_unit; auto.
           { 
             intros Hin.
             eapply in_typ_in_chor in Hin; eauto.

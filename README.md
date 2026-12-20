@@ -44,6 +44,55 @@ The main Rocq components are:
 * `src/Examples/` contains B92, measurement/send, teleportation, protocols, distributed QFT, and unitary-gate examples.
 * `src/NetQasm.v` renders projected processes as Python source.
 
+### Network proof modules
+
+The Network development is split by the concepts used in proofs:
+
+* `Process.v` defines process syntax, substitution, and typing, without
+  operational semantics.
+* `Cong.v` defines generic process congruence, equality, equivalence, and their
+  reusable results. `Network.v` includes these before defining process and
+  network steps.
+* `Shape.v` defines `Shape.t`, well-formed shapes, and structural shape lemmas.
+* `EPP.v` defines endpoint projection using `Shape.t`, along with type and
+  pattern projections.
+* `Proofs.v`, `Soundness.v`, and `Completeness.v` contain the corresponding
+  projection correctness proofs.
+* Generic finite-map results live in `Base/Map.v` and are available through
+  both `Var.Map` and `Actor.Map`; choreographic environments and their facts
+  live in `Base/ChorEnv.v`.
+
+### Naming conventions for proofs
+
+Use the namespace that owns a result, then a lower-case snake-case operation
+or theorem name. Type and proposition names (such as `Shape.t` and
+`Shape.WellFormedChoreography`) and constructors use UpperCamelCase. Use
+`_iff` for equivalences, `_proper` for Proper instances, and state the
+property in lemma names when practical.
+
+For example:
+
+```rocq
+From Qoreo.Base Require Import Var ChorEnv.
+From Qoreo.Network Require Import Network Shape EPP Cong.
+
+Check Shape.of_typ.
+Check Shape.well_typed_choreography_well_formed.
+Check EPP.Typ.epp.
+Check EPP.Pattern.epp.
+Check Cong.equal_implies_equiv.
+Check Var.Map.Proofs.domain_concat.
+Check Var.Map.FSetProofs.setminus_union.
+Check ChorEnv.find_concat_env.
+```
+
+In proofs, form the shape once with `Shape.of_typ τ`, use the
+`Shape.WellFormedChoreography` relation to carry its structural invariant,
+and use `Network.Process.Equiv` when equality up to process rewrites is
+needed. Use `Network.Process.Equal` for structural equality modulo the
+process congruence; `Cong.equal_implies_equiv` converts that stronger
+relation to process equivalence.
+
 The code-generation pipeline uses the shared driver in `ocaml/generate_apps.ml`, the writer in `ocaml/write_apps.ml`, and the runtime modules in `python/`.
 
 ## Writing choreographies
