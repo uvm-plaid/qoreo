@@ -1903,6 +1903,26 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       tauto.
     Qed.
 
+    Lemma remove_singleton : forall A B,
+      FSet.Equal (FSet.remove A (FSet.singleton B))
+        (if E.eq_dec A B then FSet.empty else FSet.singleton B).
+    Proof.
+      intros A B x.
+      Proofs.compare A B.
+      - repeat rewrite FSetProperties.remove_iff.
+        repeat rewrite FSetProperties.singleton_iff.
+        repeat rewrite FSetProperties.empty_iff.
+        tauto.
+      - repeat rewrite FSetProperties.remove_iff.
+        repeat rewrite FSetProperties.singleton_iff.
+        split.
+        + intros [Hin _]. exact Hin.
+        + intros Hin. split; [exact Hin |].
+          intros Hneq.
+          apply Heq.
+          eapply E.eq_trans; eauto using E.eq_sym.
+    Qed.
+
     Lemma setminus_empty_map : forall A X,
       M.Equal (setminus X (M.empty A)) (M.empty A).
     Proof.

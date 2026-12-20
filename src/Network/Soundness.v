@@ -1,7 +1,7 @@
 From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Network EPP Proofs Shape Equiv.
+From Qoreo.Network Require Network EPP Proofs Shape Cong.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -35,7 +35,7 @@ Admitted.
 Lemma remove_domain_eq : forall p X (σ : ChorEnv.t X) A,
   Var.Map.Equal
     (Choreography.Pattern.remove_domain p σ !! A)
-    (Var.Map.setminus (Expr.Pattern.vars (Shape.Pattern.epp A p)) (σ !! A)).
+    (Var.Map.setminus (Expr.Pattern.vars (EPP.Pattern.epp A p)) (σ !! A)).
   intros p.
   induction p as [B p | | p1 IH1 p2 IH2]; intros ? ? ?.
     + simpl. autorewrite with var_db.
@@ -90,9 +90,9 @@ Proof.
           eauto.
       }
 
-      assert (Hp : Shape.Pattern.epp A p = Shape.unit_pat s1).
+      assert (Hp : EPP.Pattern.epp A p = Shape.unit_pat s1).
       {
-        apply Shape.project_nonparticipant_pattern_to_unit; auto.
+        apply EPP.Process.project_nonparticipant_pattern_to_unit; auto.
       }
       rewrite Hp.
       assert (Hvars : Var.FSet.Equal (Expr.Pattern.vars (Shape.unit_pat s1)) Var.FSet.empty).
@@ -164,7 +164,7 @@ Proof.
   induction HWT; simpl; intros Hin; auto.
   * simpl in *. Actor.simplify.
     
-    erewrite Shape.project_nonparticipant_pattern_to_unit; eauto.
+    erewrite EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
     replace (Shape.of_pat p) with s1.
     2:{
       erewrite Shape.of_pattern_matches_shape; eauto.
@@ -219,14 +219,14 @@ Proof.
         }
         eapply Shape.let_in_unit_equiv_from_body.
         { (* goal: [p]_A = unit *)
-          eapply Shape.project_nonparticipant_pattern_to_unit; eauto.
+          eapply EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
           intros Hinp.
           eapply Shape.pattern_actors_equal_shape in Hinp; eauto.
           erewrite Shape.shape_actors_in_choreography in Hinp; eauto.
         }
         { (* goal: [C1]_A == unit *)
           erewrite IHHstep; eauto.
-          apply Equiv.equal_implies_equiv.
+          apply Cong.equal_implies_equiv.
           eapply epp_unit_process; eauto.
         }
       }
@@ -242,10 +242,10 @@ Proof.
     inversion H7; subst; clear H7.
     repeat compare_in_next;
       Actor.simplify.
-    + apply Equiv.equiv_from_rule. constructor.
+    + apply Cong.equiv_from_rule. constructor.
     + 
       eapply Network.Process.CongTrans.
-      { apply Equiv.equiv_from_rule. constructor. }
+      { apply Cong.equiv_from_rule. constructor. }
       f_equiv.
       (* goal: let [p2]_A = [v2]_A in [C]_A
             =eps=> [C]_A *)
@@ -376,7 +376,7 @@ Proof.
     destruct (IHHV2 B s2) as [v2' [IHV2 ?]]; auto.
     exists (Expr.Pair v1' v2').
     split.
-    { rewrite IHV1, IHV2. apply Equiv.equiv_from_rule. constructor. }
+    { rewrite IHV1, IHV2. apply Cong.equiv_from_rule. constructor. }
     { constructor; auto. }
 Qed.
 
@@ -406,7 +406,7 @@ Proof.
   * symmetry in HP2.
     f_equiv; auto.
   * symmetry in HP2.
-    apply Equiv.equal_implies_equiv in HP2.
+    apply Cong.equal_implies_equiv in HP2.
     rewrite HP2.
     rewrite H1'.
     reflexivity.
@@ -455,7 +455,7 @@ Proof.
   * rewrite H0'. reflexivity.
   * rewrite H0''.
     symmetry in HP2. 
-    apply Equiv.equal_implies_equiv in HP2.
+    apply Cong.equal_implies_equiv in HP2.
     rewrite HP2.
     reflexivity.
 Qed.
@@ -533,8 +533,8 @@ Proof.
            -eps-> [C2] BUT WE NEED THE OTHER WAY...
         *)
         destruct IH as [P0 [P0' [P0'' [HP0 [IH [HP0' HP0'']]]]]].
-        exists (Network.Process.LetIn (Shape.Pattern.epp A p) P0 (EPP.Process.epp A C2 s)).
-        exists (Network.Process.LetIn (Shape.Pattern.epp A p) P0' (EPP.Process.epp A C2 s)).
+        exists (Network.Process.LetIn (EPP.Pattern.epp A p) P0 (EPP.Process.epp A C2 s)).
+        exists (Network.Process.LetIn (EPP.Pattern.epp A p) P0' (EPP.Process.epp A C2 s)).
         exists (EPP.Process.epp A C2 s).
         repeat split.
         - f_equiv. auto.
@@ -544,7 +544,7 @@ Proof.
           eapply Shape.let_in_unit_equiv_from_body; eauto.
           {
             Search Shape.unit_pat.
-            eapply Shape.project_nonparticipant_pattern_to_unit; eauto.
+            eapply EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
             Search Choreography.Pattern.actors.
             intros Hinp.
             erewrite Shape.pattern_actors_equal_shape in Hinp; eauto.
@@ -561,7 +561,7 @@ Proof.
             P0'' == unit
           *)
             admit. (*
-            eapply Equiv.equal_implies_equiv.
+            eapply Cong.equal_implies_equiv.
             eapply epp_unit_process; eauto.
             erewrite <- Shape.well_formed_shape_preserved; eauto.
             *)
@@ -613,7 +613,7 @@ Proof.
     {
       eapply epp_unit_process; eauto.
     }
-    erewrite Shape.project_nonparticipant_pattern_to_unit; eauto.
+    erewrite EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
     2:{
       erewrite Shape.pattern_actors_equal_shape; eauto.
       erewrite Shape.shape_actors_in_choreography; eauto.
@@ -692,7 +692,7 @@ Proof.
     + Actor.simplify.
       repeat compare_in_next.
       - (* in both *)
-        apply Equiv.equiv_from_rule. constructor.
+        apply Cong.equiv_from_rule. constructor.
       - (* A ∈ C1, A ∉ C2 *)
         admit.
       - (* A ∉ C1, A ∈ C2 *) 
@@ -721,7 +721,7 @@ Admitted.
 
 
 Lemma epp_in_pat : forall p x A,
-  Var.FSet.In x (Expr.Pattern.vars (Shape.Pattern.epp A p))
+  Var.FSet.In x (Expr.Pattern.vars (EPP.Pattern.epp A p))
   <->
   Choreography.Pattern.in_pat A x p = true.
 Proof.
@@ -740,9 +740,9 @@ Proof.
       { simpl. rewrite <- IHp1 in H1. Var.simplify. }
       destruct (Choreography.Pattern.in_pat A x p2) eqn:H2.
       { simpl. rewrite <- IHp2 in H2. Var.simplify. }
-      assert (H1' : ~ Var.FSet.In x (Expr.Pattern.vars (Shape.Pattern.epp A p1))).
+      assert (H1' : ~ Var.FSet.In x (Expr.Pattern.vars (EPP.Pattern.epp A p1))).
       { rewrite IHp1. rewrite H1. auto. }
-      assert (H2' : ~ Var.FSet.In x (Expr.Pattern.vars (Shape.Pattern.epp A p2))).
+      assert (H2' : ~ Var.FSet.In x (Expr.Pattern.vars (EPP.Pattern.epp A p2))).
       { rewrite IHp2. rewrite H2. auto. }
       Var.solve.
 Qed.
@@ -845,21 +845,21 @@ Lemma equiv_step_delay : forall A p C1 s1 P2 l P2',
 
   equiv_step P2 l P2' ->
   equiv_step
-    (Network.Process.LetIn (Shape.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2)
+    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2)
     l
-    (Network.Process.LetIn (Shape.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2').
+    (Network.Process.LetIn (EPP.Pattern.epp A p) (EPP.Process.epp A C1 s1) P2').
 Proof.
     intros A p C1 s P2 l P2'.
     intros Hin Hp HWT Hequiv.
 
     assert (HC1 : Network.Process.Equiv (EPP.Process.epp A C1 s) (Shape.unit s)).
     {
-      apply Equiv.equal_implies_equiv.
+      apply Cong.equal_implies_equiv.
       eapply epp_unit_process; auto.
     }
     eapply equiv_step_LetInC2; eauto.
 
-    eapply Shape.project_nonparticipant_pattern_to_unit; eauto.
+    eapply EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
     { erewrite Shape.pattern_actors_equal_shape; eauto.
       
       rewrite Shape.shape_actors_in_choreography; eauto.
@@ -1093,7 +1093,7 @@ Proof.
     compare_in_next; Actor.simplify.
     transitivity (EPP.Process.epp D C s).
     2:{
-      apply Equiv.equal_implies_equiv.
+      apply Cong.equal_implies_equiv.
       rewrite subst_local; auto.
       ChorEnv.simplify.
       rewrite process_subst_empty; auto with var_db.
@@ -1105,13 +1105,13 @@ Proof.
     inversion H5; subst; clear H5.
     compare_in_next; Actor.simplify.
     + repeat compare_in_next.
-      - apply Equiv.equiv_from_rule. constructor.
+      - apply Cong.equiv_from_rule. constructor.
       - etransitivity.
-        { apply Equiv.equiv_from_rule. constructor. }
+        { apply Cong.equiv_from_rule. constructor. }
         f_equiv.
         eapply Shape.let_in_unit_equiv_from_body; eauto.
         {
-          eapply Shape.project_nonparticipant_pattern_to_unit; eauto.
+          eapply EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
           Search Choreography.Pattern.actors Shape.actors.
           rewrite Shape.pattern_actors_equal_shape; eauto.
           admit (* true *).
@@ -1154,7 +1154,7 @@ Proof.
     { 
       eapply epp_unit_process; eauto.
     }
-    destruct b; apply Equiv.equal_implies_equiv.
+    destruct b; apply Cong.equal_implies_equiv.
     { rewrite HC1. reflexivity. }
     { rewrite HC2. reflexivity. }
 Admitted.

@@ -1,7 +1,7 @@
 From Qoreo.Base Require Var Actor ChorEnv.
 From Qoreo.Expr Require Expr.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Network Equiv.
+From Qoreo.Network Require Network Cong.
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
 From Stdlib Require Import Logic.
@@ -13,49 +13,6 @@ From Stdlib Require Import Morphisms.
 Module Choreography := Choreography.Choreography.
 Module Process := Network.Process.
 Import Actor.Map.Tactics.
-
-Module Typ.
-  Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
-    match τ with
-    | Choreography.Typ.Local B τ' =>
-        if Actor.eq_dec A B then τ' else Expr.Typ.Unit
-    | Choreography.Typ.Unit => Expr.Typ.Unit
-    | Choreography.Typ.Tensor τ1 τ2 =>
-        Expr.Typ.Tensor (epp A τ1) (epp A τ2)
-    end.
-End Typ.
-
-Module Pattern.
-  Fixpoint epp (A : Actor.t) (pat : Choreography.Pattern.t) :
-    Expr.Pattern.t :=
-    match pat with
-    | Choreography.Pattern.Loc B p =>
-        if Actor.eq_dec A B then p else Expr.Pattern.Unit
-    | Choreography.Pattern.Unit => Expr.Pattern.Unit
-    | Choreography.Pattern.Pair pat1 pat2 =>
-        Expr.Pattern.Pair (epp A pat1) (epp A pat2)
-    end.
-
-  Lemma WT_epp : forall G D p τ,
-    Choreography.Pattern.WellTyped G D p τ ->
-    forall A,
-      Expr.Pattern.WellTyped
-        (ChorEnv.find A G) (ChorEnv.find A D) (epp A p)
-        (Typ.epp A τ).
-  Proof.
-    intros ? ? ? ? HWT.
-    induction HWT; intros B; simpl.
-    * Actor.Map.Proofs.compare B A; auto.
-      constructor.
-      + apply H. Actor.simplify.
-      + apply H0. Actor.simplify.
-    * ChorEnv.specialize_with B.
-      constructor; auto.
-      + rewrite H. auto with var_db.
-      + rewrite H0. auto with var_db.
-    * econstructor; eauto.
-  Qed.
-End Pattern.
 
 Inductive t :=
 | Loc : Actor.t -> t
@@ -89,25 +46,6 @@ Fixpoint of_pat (p : Choreography.Pattern.t) : t :=
   | Choreography.Pattern.Unit => Unit
   | Choreography.Pattern.Pair p1 p2 => Pair (of_pat p1) (of_pat p2)
   end.
-
-Lemma well_typed_unit : forall tau G D T s A,
-  Var.Map.Empty D ->
-  Var.Map.Empty T ->
-  s = of_typ tau ->
-  ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
-  Process.WellTyped G D T (unit s) (Typ.epp A tau).
-Proof.
-  induction tau; intros ? ? ? ? ? HD HT ? Hin;
-    subst; simpl in *.
-  * Actor.simplify. constructor. constructor; auto.
-  * constructor. constructor; auto.
-  * Actor.simplify.
-    econstructor.
-    + apply IHtau1; auto with var_db.
-    + apply IHtau2; auto with var_db.
-    + Var.simplify. auto with var_db.
-    + Var.simplify. auto with var_db.
-Qed.
 
 Inductive WellFormedPattern : Choreography.Pattern.t -> t -> Prop :=
 | WFPLoc : forall A e, WellFormedPattern (Choreography.Pattern.Loc A e) (Loc A)
@@ -201,18 +139,6 @@ Proof.
   rewrite IHs1, IHs2. reflexivity.
 Qed.
 
-Lemma project_nonparticipant_pattern_to_unit : forall p s A,
-  WellFormedPattern p s ->
-  ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
-  Pattern.epp A p = unit_pat s.
-Proof.
-  intros ? ? ? HWF.
-  induction HWF; intros Hin; simpl in *; auto.
-  * Actor.simplify.
-  * Actor.simplify.
-    rewrite IHHWF1, IHHWF2; auto.
-Qed.
-
 Lemma unit_pattern_has_no_variables : forall s,
   Var.FSet.Equal (Expr.Pattern.vars (unit_pat s)) Var.FSet.empty.
 Proof.
@@ -225,11 +151,11 @@ Lemma let_in_unit_equiv : forall s P,
     (Network.Process.LetIn (unit_pat s) (unit s) P) P.
 Proof.
   induction s; intros P; simpl.
-  * apply Equiv.equiv_from_rule. constructor.
-  * apply Equiv.equiv_from_rule. constructor.
+  * apply Cong.equiv_from_rule. constructor.
+  * apply Cong.equiv_from_rule. constructor.
   * rewrite <- (IHs1 P) at 2.
     rewrite <- (IHs2 P) at 2.
-    apply Equiv.equiv_from_rule. constructor.
+    apply Cong.equiv_from_rule. constructor.
 Qed.
 
 Lemma let_in_unit_equiv_from_body : forall p P1 P2 s,

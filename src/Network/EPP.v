@@ -15,6 +15,49 @@ From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Choreography := Choreography.Choreography.
 
+Module Typ.
+  Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
+    match τ with
+    | Choreography.Typ.Local B τ' =>
+        if Actor.eq_dec A B then τ' else Expr.Typ.Unit
+    | Choreography.Typ.Unit => Expr.Typ.Unit
+    | Choreography.Typ.Tensor τ1 τ2 =>
+        Expr.Typ.Tensor (epp A τ1) (epp A τ2)
+    end.
+End Typ.
+
+Module Pattern.
+  Fixpoint epp (A : Actor.t) (pat : Choreography.Pattern.t) :
+    Expr.Pattern.t :=
+    match pat with
+    | Choreography.Pattern.Loc B p =>
+        if Actor.eq_dec A B then p else Expr.Pattern.Unit
+    | Choreography.Pattern.Unit => Expr.Pattern.Unit
+    | Choreography.Pattern.Pair pat1 pat2 =>
+        Expr.Pattern.Pair (epp A pat1) (epp A pat2)
+    end.
+
+  Lemma WT_epp : forall G D p τ,
+    Choreography.Pattern.WellTyped G D p τ ->
+    forall A,
+      Expr.Pattern.WellTyped
+        (ChorEnv.find A G) (ChorEnv.find A D) (epp A p)
+        (Typ.epp A τ).
+  Proof.
+    intros ? ? ? ? HWT.
+    induction HWT; intros B; simpl.
+    * Actor.Map.Proofs.compare B A; auto.
+      constructor.
+      + apply H. Actor.simplify.
+      + apply H0. Actor.simplify.
+    * ChorEnv.specialize_with B.
+      constructor; auto.
+      + rewrite H. auto with var_db.
+      + rewrite H0. auto with var_db.
+    * econstructor; eauto.
+  Qed.
+End Pattern.
+
 From Stdlib Require Lists.List.
 Import List.ListNotations.
 Open Scope list_scope.
@@ -49,7 +92,7 @@ Module Process.
 
     | Choreography.LetIn p C1 C2 =>
         if Actor.Map.FSetProofs.in_dec A (Choreography.actors C1)
-        then Process.LetIn (Shape.Pattern.epp A p)
+        then Process.LetIn (Pattern.epp A p)
                            (epp A C1 (Shape.of_pat p))
                            (epp A C2 s)
         else epp A C2 s
@@ -86,6 +129,36 @@ Module Process.
 
     end.
 
+    Lemma well_typed_unit : forall tau G D T s A,
+      Var.Map.Empty D ->
+      Var.Map.Empty T ->
+      s = Shape.of_typ tau ->
+      ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
+      Network.Process.WellTyped G D T (Shape.unit s) (Typ.epp A tau).
+    Proof.
+      induction tau; intros ? ? ? ? ? HD HT ? Hin;
+        subst; simpl in *.
+      * Actor.simplify. constructor. constructor; auto.
+      * constructor. constructor; auto.
+      * Actor.simplify.
+        econstructor.
+        + apply IHtau1; auto with var_db.
+        + apply IHtau2; auto with var_db.
+        + Var.simplify. auto with var_db.
+        + Var.simplify. auto with var_db.
+    Qed.
+
+    Lemma project_nonparticipant_pattern_to_unit : forall p s A,
+      Shape.WellFormedPattern p s ->
+      ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
+      Pattern.epp A p = Shape.unit_pat s.
+    Proof.
+      intros ? ? ? HWF.
+      induction HWF; intros Hin; simpl in *; auto.
+      * Actor.simplify.
+      * Actor.simplify.
+        rewrite IHHWF1, IHHWF2; auto.
+    Qed.
 
     Lemma find_remove_domain : forall p X G0 D0 τ A (G : ChorEnv.t X),
     Choreography.Pattern.WellTyped G0 D0 p τ ->
@@ -248,7 +321,7 @@ Module Process.
     Choreography.WellTyped G D T C τ ->
     forall s, s = Shape.of_typ τ ->
     forall A,
-    Process.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (ChorEnv.find A T) (epp A C s) (Shape.Typ.epp A τ).
+    Process.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (ChorEnv.find A T) (epp A C s) (Typ.epp A τ).
     Proof.
     intros G D T C τ HWT.
     induction HWT; intros s Hs A0;
@@ -266,7 +339,7 @@ Module Process.
         }
         {
             econstructor; eauto.
-            { apply Shape.Pattern.WT_epp; eauto. }
+            { apply Pattern.WT_epp; eauto. }
             rewrite H4. autorewrite with var_db.
             erewrite find_remove_domain; eauto.
             Var.simplify.
@@ -427,7 +500,7 @@ Module Process.
           }
           destruct Hctx as [HD' HT'].
           
-          eapply Shape.well_typed_unit; auto.
+          eapply well_typed_unit; auto.
           { 
             intros Hin.
             eapply in_typ_in_chor in Hin; eauto.

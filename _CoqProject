@@ -28,8 +28,8 @@ src/Choreography/Typecheck.v
 
 src/Choreography/Notation.v
 
-src/Network/ProcessCore.v
-src/Network/Equiv.v
+src/Network/Process.v
+src/Network/Cong.v
 src/Network/Network.v
 src/Network/Shape.v
 src/Network/EPP.v

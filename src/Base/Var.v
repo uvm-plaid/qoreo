@@ -107,6 +107,7 @@ Create HintDb var_db.
   #[global] Hint Rewrite Map.Proofs.domain_concat : var_db.
   #[global] Hint Rewrite @Map.FSetProofs.setminus_union : var_db.
   #[global] Hint Rewrite @Map.FSetProofs.setminus_empty_map : var_db.
+  #[global] Hint Rewrite @Map.FSetProofs.remove_singleton : var_db.
 
   (** Proofs about fresh variables *)
 

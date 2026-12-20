@@ -48,13 +48,14 @@ The main Rocq components are:
 
 The Network development is split by the concepts used in proofs:
 
-* `ProcessCore.v` defines process syntax, substitution, typing, and generic
-  congruence, without operational semantics.
-* `Equiv.v` defines process equality and equivalence and their basic results.
-  `Network.v` imports these relations and defines process and network steps.
-* `Shape.v` defines `Shape.t`, the shape projections for types and patterns,
-  well-formed shapes, and structural shape lemmas.
-* `EPP.v` defines endpoint projection using `Shape.t`.
+* `Process.v` defines process syntax, substitution, and typing, without
+  operational semantics.
+* `Cong.v` defines generic process congruence, equality, equivalence, and their
+  reusable results. `Network.v` includes these before defining process and
+  network steps.
+* `Shape.v` defines `Shape.t`, well-formed shapes, and structural shape lemmas.
+* `EPP.v` defines endpoint projection using `Shape.t`, along with type and
+  pattern projections.
 * `Proofs.v`, `Soundness.v`, and `Completeness.v` contain the corresponding
   projection correctness proofs.
 * Generic finite-map results live in `Base/Map.v` and are available through
@@ -73,11 +74,13 @@ For example:
 
 ```rocq
 From Qoreo.Base Require Import Var ChorEnv.
-From Qoreo.Network Require Import Network Shape Equiv.
+From Qoreo.Network Require Import Network Shape EPP Cong.
 
 Check Shape.of_typ.
 Check Shape.well_typed_choreography_well_formed.
-Check Equiv.equal_implies_equiv.
+Check EPP.Typ.epp.
+Check EPP.Pattern.epp.
+Check Cong.equal_implies_equiv.
 Check Var.Map.Proofs.domain_concat.
 Check Var.Map.FSetProofs.setminus_union.
 Check ChorEnv.find_concat_env.
@@ -87,7 +90,7 @@ In proofs, form the shape once with `Shape.of_typ τ`, use the
 `Shape.WellFormedChoreography` relation to carry its structural invariant,
 and use `Network.Process.Equiv` when equality up to process rewrites is
 needed. Use `Network.Process.Equal` for structural equality modulo the
-process congruence; `Equiv.equal_implies_equiv` converts that stronger
+process congruence; `Cong.equal_implies_equiv` converts that stronger
 relation to process equivalence.
 
 The code-generation pipeline uses the shared driver in `ocaml/generate_apps.ml`, the writer in `ocaml/write_apps.ml`, and the runtime modules in `python/`.

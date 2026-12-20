@@ -19,7 +19,7 @@ Data structures
 From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require ProcessCore Equiv.
+From Qoreo.Network Require Process Cong.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -30,6 +30,7 @@ From Stdlib Require Import Setoid.
 From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Choreography := Choreography.Choreography.
+Module ProcessSyntax := Process.
 
 From Stdlib Require Lists.List.
 Import List.ListNotations.
@@ -96,8 +97,8 @@ Module Label.
 End Label.
 
 Module Process.
-  Include ProcessCore.
-  Include Equiv.
+  Include ProcessSyntax.
+  Include Cong.
 
   #[global] Instance LetInCongProper : forall R,
     Proper (eq ==> Process.Cong R ==> Process.Cong R ==> Process.Cong R) Network.Process.LetIn.

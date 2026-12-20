@@ -82,7 +82,7 @@ Create HintDb actor_db.
   #[global] Hint Rewrite Map.Proofs.remove_remove : actor_db.
 
   #[global] Hint Rewrite @Map.FSetProofs.setminus_mapsto_iff : actor_db.
-  #[global] Hint Rewrite Map.FSetProofs.setminus_in_iff : var_db.
+  #[global] Hint Rewrite Map.FSetProofs.setminus_in_iff : actor_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_add : actor_db.
   #[global] Hint Rewrite Map.FSetProofs.setminus_singleton : actor_db.
   #[global] Hint Rewrite Map.FSetProofs.find_setminus : actor_db.
@@ -113,18 +113,5 @@ Create HintDb actor_db.
   #[global] Hint Rewrite Map.Proofs.domain_concat : actor_db.
   #[global] Hint Rewrite @Map.FSetProofs.setminus_union : actor_db.
   #[global] Hint Rewrite @Map.FSetProofs.setminus_empty_map : actor_db.
-
-  Lemma remove_singleton : forall A B,
-    FSet.Equal (FSet.remove A (FSet.singleton B))
-      (if eq_dec A B then FSet.empty else FSet.singleton B).
-  Proof.
-    intros A B.
-    Map.Proofs.compare A B.
-    - intros D. split; intros; simplify.
-      rewrite Map.FSetProperties.empty_iff in H.
-      contradiction.
-    - intros D. simplify.
-      split; [intros [? ?] | intros ?]; subst; auto.
-  Qed.
-  #[global] Hint Rewrite remove_singleton : actor_db.
+  #[global] Hint Rewrite @Map.FSetProofs.remove_singleton : actor_db.
 
