@@ -45,6 +45,7 @@ Import Actor.Map.Tactics.
 
     | Send : forall PA PA' PB PB' N refs refs' cfg cfg' (A B : Actor.t) v N',
 
+      (*TODO: add A <> B ->*)
       Actor.Map.MapsTo A PA N ->
       Actor.Map.MapsTo B PB N ->
 
