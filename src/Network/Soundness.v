@@ -996,7 +996,10 @@ Proof.
         try reflexivity;
         Var.simplify.
 Admitted.
+End EquivStep.
 
+
+(*
 Lemma local_step :forall C T ρ A C' T' ρ',
   Choreography.step C T ρ
     (Choreography.Label.Loc A)
@@ -1202,6 +1205,7 @@ Proof.
       Var.solve.
 Qed.
 
+*)
 
 Lemma actors_subst : forall C σ,
     Choreography.actors (Choreography.subst σ C)
@@ -1292,7 +1296,7 @@ Proof.
 Qed.
 *)
 
-
+(*
 Lemma delay : forall A p C1 s1 P2 l P2',
   ~ Actor.FSet.In A (Choreography.Choreography.actors C1) ->
   Shape.Pattern.WellFormed p s1 ->
@@ -1613,7 +1617,7 @@ Proof.
     { rewrite HC1. reflexivity. }
     { rewrite HC2. reflexivity. }
 Admitted.
-
+*)
 
 Definition network_equiv N N' := forall A P P',
   Actor.Map.MapsTo A P N ->
@@ -1621,14 +1625,11 @@ Definition network_equiv N N' := forall A P P',
   (* domains also need to be equal *)
   Network.Process.Equiv P P'.
 
-
-Definition network_EquivStep.t N1 refs1 cfg1 l N2 refs2 cfg2 :=
-  exists N1' N2',
-    network_equiv N1 N1'
-    /\
-    Network.Network.step N1' refs1 cfg1 l N2' refs2 cfg2
-    /\
-    network_equiv N2 N2'.
+Definition network_EquivStep N1 refs1 cfg1 l N2 refs2 cfg2 :=
+  forall A P1 P2,
+  Actor.Map.MapsTo A P1 N1 ->
+  Actor.Map.MapsTo A P2 N2 ->
+  EquivStep.label_relation l refs1 cfg1 refs2 cfg2 A P1 P2.
 
 
 Lemma step_send_state : forall C refs cfg A e B C' refs' cfg',
@@ -1648,7 +1649,7 @@ Lemma network_soundness_send : forall C refs cfg A e B C' refs' cfg' N,
   forall N', N' = (Actor.Map.add A (EPP.Process.epp A C' s)
          (Actor.Map.add B (EPP.Process.epp B C' s)
          N)) ->
-  network_EquivStep.t N refs cfg
+  network_EquivStep N refs cfg
                     (Choreography.Label.Send A e B)
                     N' refs' cfg'
   (* N -eps-> N0 -send-> N0'
@@ -1665,25 +1666,66 @@ Proof.
           EquivStep.t (EPP.Process.epp A C s)
                      (Process.Label.Send e B)
                      (EPP.Process.epp A C' s)).
-  { eapply soundness_send; eauto. }
+  {
+    Search EquivStep.t.
+    eapply EquivStep.step_equiv_step; eauto.
+    simpl. Actor.simplify.
+  }
+  
   (* [C]_B -Recv-> [C']_B *)
   assert (Hrecv :
           EquivStep.t (EPP.Process.epp B C s)
                      (Process.Label.Receive A e)
                      (EPP.Process.epp B C' s)).
-  { eapply soundness_receive; eauto. }
+  {
+    eapply EquivStep.step_equiv_step; eauto.
+    simpl. Actor.simplify.
+  }
   (* [C]_D -eps-> [C']_D *)
   assert (Hother : forall D, D <> A -> D <> B ->
             Network.Process.Equiv (EPP.Process.epp D C s)
                                   (EPP.Process.epp D C' s)).
-  { intros. eapply epp_step_equiv; eauto.
-    simpl. Actor.simplify.
+  { 
+    intros.
+    eapply EquivStep.step_equiv; eauto.
+    simpl. Actor.simplify.  
   }
 
   (*  N[D] -eps-> [C]_D *)
   rewrite Proofs.EPP_N_spec in HC.
 
-  admit (* TODO *).
+  intros D0 P1 P2 HP1 HP2.
+  assert (HP1' : Process.Equiv P1 (EPP.Process.epp D0 C s)).
+  { eapply HC; eauto. }
+  
+  Actor.simplify.
+  destruct HP2 as [[? ?] | [? HP2]].
+  { (* D0 = A *)
+    subst. unfold EquivStep.label_relation.
+    simpl. Actor.simplify. simpl.
+    
+    eapply EquivStep.equiv_step_left
+      with (P1' := EPP.Process.epp D0 C s); auto.
+  }
+  (* D0 <> A *)
+  destruct HP2 as [[? ?] | [? HP2]].
+  { (* D0 = B *)
+    subst. unfold EquivStep.label_relation.
+    simpl. Actor.simplify. simpl.
+    
+    eapply EquivStep.equiv_step_left
+      with (P1' := EPP.Process.epp D0 C s); auto.
+  }
+  (* D0 <> B *)
+  {
+    unfold EquivStep.label_relation.
+    simpl. Actor.simplify. simpl.
+    
+    rewrite HP1'.
+    rewrite Hother; auto.
+  }
+
+
 (*
   (* N[A] -eps-> [C]_A -Send-> [C']_A *)
   (* N[B] -eps-> [C]_B -Recv-> [C']_B *)
