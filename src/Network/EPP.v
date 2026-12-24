@@ -527,25 +527,29 @@ Module Network.
 
 End Network.
 
+From Qoreo Require Base.Config.
 Module Label.
     (* Only used for proofs *)
-
+    Import Base.Config.
+    
     (* a sequence of steps that can happen
        when a self-EPR operation happens *)
     Definition self_epr_steps T ρ : list Process.Label.t :=
-        let (qs,ρ') := Config.epr_cfg ρ in
-        let (q1,q2) := qs in
-        let T1 := Var.Map.add q1 q1 T in
-        let T2 := Var.Map.add q2 q2 T in
-        (* TODO: fix *)
-        let ρ1 := (*ρ ⊗ ∣0⟩⟨0∣*) ρ in
-        let ρ2 := (*ρ1 ⊗ ∣0⟩⟨0∣*) ρ in
-        let ρH := (*ρ ⊗ ∣+⟩⟨+∣*) ρ in
-        [(* init q1 *) Process.Label.Internal T ρ T1 ρ1;
-         (* init q2 *) Process.Label.Internal T1 ρ1 T2 ρ2;
-         (* H q1 *) Process.Label.Internal T2 ρ2 T2 ρH;
-         (* CNOT q1 q2 *) Process.Label.Internal T2 ρH T2 ρ'
-        ].
+      match Config.new false T ρ with
+      | (q1,T1,ρ1) => (*ρ ⊗ ∣0⟩⟨0∣*)
+        let ρH :=  (*ρ ⊗ ∣+⟩⟨+∣*)
+          Config.apply_gate Config.Unitary.H [q1] T1 ρ1 in
+        match Config.new false T1 ρH with
+        | (q2,T2,ρ2) => (*ρ1 ⊗ ∣0⟩⟨0∣*)
+          let ρ' := Config.apply_gate Config.Unitary.CNOT [q1;q2] T2 ρ2 in
+
+            [(* init q1 *) Process.Label.Internal T ρ T1 ρ1;
+            (* H q1 *) Process.Label.Internal T1 ρ1 T1 ρH;
+            (* init q2 *) Process.Label.Internal T1 ρH T2 ρ2;
+            (* CNOT q1 q2 *) Process.Label.Internal T2 ρ2 T2 ρ'
+            ]
+        end
+      end.
 
     (* Assume T and T' will differ only via the new references *)
     Definition find_epr_refs (A B : Actor.t) T ρ (T' : ChorEnv.t nat) (ρ' : Config.t) :=
