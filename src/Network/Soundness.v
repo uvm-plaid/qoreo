@@ -569,7 +569,7 @@ Admitted.
 
 Fixpoint multi_step (l : list Process.Label.t) P P' :=
   match l with
-  | [] => Process.Equiv P P'
+  | [] => exists P0, Process.Equiv P P0 /\ Process.Equiv P' P0
   | [l0] => EquivStep.t P l0 P'
   | l0::l' => exists P0, EquivStep.t P l0 P0 /\ multi_step l' P0 P'
   end.
@@ -1640,7 +1640,7 @@ Lemma step_send_state : forall C refs cfg A e B C' refs' cfg',
 Admitted.
 
 Lemma network_soundness_send : forall C refs cfg A e B C' refs' cfg' N,
-  A <> B ->
+
   Choreography.step C refs cfg
       (Choreography.Label.Send A e B)
       C' refs' cfg' ->
@@ -1657,9 +1657,52 @@ Lemma network_soundness_send : forall C refs cfg A e B C' refs' cfg' N,
   *).
 Proof.
   intros ? ? ? ? ? ? ? ? ? ?.
-  intros Hneq Hstep.
+  intros Hstep.
   intros ? HWT HC.
   intros; subst.
+  (* [C]_D -eps-> [C']_D *)
+  assert (Hother : forall D, D <> A -> D <> B ->
+            Network.Process.Equiv (EPP.Process.epp D C s)
+                                  (EPP.Process.epp D C' s)).
+  { 
+    intros.
+    eapply EquivStep.step_equiv; eauto.
+    simpl. Actor.simplify.  
+  }
+
+
+  Actor.Map.Tactics.compare A B.
+  { (* A=B *)
+
+    (* We know [C]_A -Send-> [C']_A *)
+    assert (Hsend :
+            Process.Equiv (EPP.Process.epp A C s)
+                          (EPP.Process.epp A C' s)).
+    {
+      eapply EquivStep.step_equiv; eauto.
+      simpl. Actor.simplify.
+    }
+
+    intros D0 P1 P2 HP1 HP2.
+    unfold EquivStep.label_relation. simpl.
+
+    Actor.simplify.
+    + (* D0 = A *)
+      simpl.
+      destruct HP2 as [[? ?] | [? ?]]; try contradiction.
+      subst.
+      eexists. split; [ | reflexivity].
+      rewrite <- Hsend.
+      rewrite Proofs.EPP_N_spec in HC.
+      apply HC; auto.
+    + (* D0 <> A *)
+      simpl.
+      destruct HP2 as [[? ?] | [? ?]]; subst; try contradiction.
+      assert (P1 = P2).
+      { eapply Actor.Map.Properties.F.MapsTo_fun; eauto. }
+      subst.
+      exists P2; split; reflexivity.
+  }
 
   (* We know [C]_A -Send-> [C']_A *)
   assert (Hsend :
@@ -1680,15 +1723,6 @@ Proof.
   {
     eapply EquivStep.step_equiv_step; eauto.
     simpl. Actor.simplify.
-  }
-  (* [C]_D -eps-> [C']_D *)
-  assert (Hother : forall D, D <> A -> D <> B ->
-            Network.Process.Equiv (EPP.Process.epp D C s)
-                                  (EPP.Process.epp D C' s)).
-  { 
-    intros.
-    eapply EquivStep.step_equiv; eauto.
-    simpl. Actor.simplify.  
   }
 
   (*  N[D] -eps-> [C]_D *)
@@ -1720,40 +1754,14 @@ Proof.
   {
     unfold EquivStep.label_relation.
     simpl. Actor.simplify. simpl.
-    
-    rewrite HP1'.
-    rewrite Hother; auto.
+
+    exists (EPP.Process.epp D0 C s). split.
+    { rewrite HP1'; auto. reflexivity. }
+    { eapply HC; auto. }
   }
+Qed.
 
 
-(*
-  (* N[A] -eps-> [C]_A -Send-> [C']_A *)
-  (* N[B] -eps-> [C]_B -Recv-> [C']_B *)
-  (* N[D] -eps-> [C']_D *)
-  (* Thus EPP_N C' (N[A ↦ [C']_A][B ↦ [C']_B])*)
-
-
-  destruct Hsend as [PA [PA' [HPA [Hsend HPA']]]].
-  destruct Hrecv as [PB [PB' [HPB [Hrecv HPB']]]].
-
-  exists (Actor.Map.add A PA (Actor.Map.add B PB N)).
-  exists (Actor.Map.add A PA' (Actor.Map.add B PB' N)).
-  repeat split.
-  { (* N == N[A ↦ PA, B ↦ PB ]*)
-    admit (* true *).
-  }
-  2:{ (* N[A ↦ [C']_A,B ↦ [C']_B] == N[A ↦ PA', B ↦ PB']*)
-    admit. (* true *)
-  }
-
-  edestruct (step_send_state)
-    as [Hval [Hrefs Hcfg]]; eauto.
-
-  eapply Network.Network.Send; eauto;
-    Actor.solve.
-*)
-Admitted.
-  
 
 Theorem soundness : forall l C C' refs cfg refs' cfg',
     Choreography.step C refs cfg l C' refs' cfg' ->
@@ -1761,17 +1769,16 @@ Theorem soundness : forall l C C' refs cfg refs' cfg',
     forall N,
       (forall D, Actor.FSet.In D (Choreography.Label.actors l) -> Actor.Map.In D N) ->
       EPP.Network.EPP_N s C N ->
-    exists N', network_EquivStep.t N refs cfg l N' refs' cfg'
+    exists N', network_EquivStep N refs cfg l N' refs' cfg'
               /\ EPP.Network.EPP_N s C'  N'.
 Proof.
   destruct l as [A e B | | | | ];
     intros ? ? ? ? ? ? Hstep s HWT ? Hin HEPP_N.
   * (* Send *)
-    Actor.Map.Tactics.compare A B.
-    { (* self-send *) admit. }
-    exists (Actor.Map.add A (EPP.Process.epp A C' s) (Actor.Map.add B (EPP.Process.epp B C' s) N)).
+    eexists.
     split.
-    2:{
+    { eapply network_soundness_send; eauto. }
+    {
       apply Proofs.EPP_N_spec.
       intros D PD HD.
       Actor.simplify.
@@ -1782,16 +1789,63 @@ Proof.
       (* D <> A and D <> B so [C']_D = [C]_D *)
       rewrite Network.Proofs.EPP_N_spec in HEPP_N.
       erewrite HEPP_N; eauto.
-      eapply epp_step_equiv; eauto.
+      eapply EquivStep.step_equiv; eauto.
       { simpl. Actor.simplify. }
     }
 
-    eapply network_soundness_send; eauto.
-
-
-  * admit.
-  * admit.
-  * admit.
-  * admit. 
+  * (*EPR*) admit.
+  * (* Loc *)
+    rename t into A.
+    exists (Actor.Map.add A (EPP.Process.epp A C' s) N).
+    split.
+    {
+      intros D0 P1 P2 HP1 HP2.
+      unfold EquivStep.label_relation.
+      simpl.
+      rewrite Proofs.EPP_N_spec in HEPP_N.
+      Actor.Map.Tactics.compare A D0.
+      {
+        destruct (Actor.eq_dec A A).
+        2:{ exfalso. apply n. reflexivity. }
+        simpl. Actor.simplify.
+        Search EquivStep.t.
+        eapply EquivStep.equiv_step_left.
+        { eapply HEPP_N; eauto. }
+        destruct HP2 as [[? ?] | [? ?]]; subst; try contradiction.
+        Search EquivStep.t.
+        eapply EquivStep.step_equiv_step; eauto.
+        { simpl. Actor.simplify. }
+      }
+      { (* D0 <> A *)
+        Actor.simplify. simpl.
+        destruct HP2 as [[? ?] | [? ?]]; subst; try contradiction.
+        exists (EPP.Process.epp D0 C' s).
+        split.
+        {
+          erewrite HEPP_N; eauto.
+          eapply EquivStep.step_equiv; eauto.
+          { simpl. Actor.simplify. } 
+        }
+        {
+          erewrite HEPP_N; eauto.
+          eapply EquivStep.step_equiv; eauto.
+          { simpl. Actor.simplify. }
+        }
+      }
+    }
+    {
+      rewrite Proofs.EPP_N_spec.
+      intros D PD HD.
+      Actor.simplify.
+      destruct HD as [[? ?] | [? HD]]; subst.
+      + (* D = A *) reflexivity.
+      + (* D <> A *)
+        rewrite Proofs.EPP_N_spec in HEPP_N.
+        erewrite HEPP_N; eauto.
+        eapply EquivStep.step_equiv; eauto.
+        { simpl. Actor.simplify. }
+    }
+  * (* epsilon *) admit.
+  * (* if *) admit.
 
 Admitted.
