@@ -449,6 +449,7 @@ Module Process.
             rewrite (H X); auto with var_db
         end.
 
+    (*
         (* self-EPR *)
         apply Expr.WTPair
         with (Δ1 := Var.Map.empty _)
@@ -470,6 +471,7 @@ Module Process.
         constructor; auto.
         constructor; auto with var_db.
         }
+    *)
 
     * (* IF *)
         ChorEnv.specialize_partition A0.
@@ -532,6 +534,7 @@ Module Label.
     (* Only used for proofs *)
     Import Base.Config.
     
+    (* self-EPRs are now ruled out 
     (* a sequence of steps that can happen
        when a self-EPR operation happens *)
     Definition self_epr_steps T ρ : list Process.Label.t :=
@@ -550,58 +553,57 @@ Module Label.
             ]
         end
       end.
+      *) 
 
     (* Assume T and T' will differ only via the new references *)
     Definition find_epr_refs (A B : Actor.t) T ρ (T' : ChorEnv.t nat) (ρ' : Config.t) :=
         match ChorEnv.epr A B T ρ with
         | (q1,q2,_,_) => (q1,q2)
         end.
-        
-      
 
-    Definition epp A T ρ T' ρ' (l : Choreography.Label.t) : list Process.Label.t :=
+    Definition epp A T ρ T' ρ' (l : Choreography.Label.t) : option Process.Label.t :=
       (* find q1 and q2 as the difference between T and T' *)
       match l with
         | Choreography.Label.Loc B =>
             if Actor.eq_dec A B
-            then [Process.Label.Internal (ChorEnv.find A T) ρ (ChorEnv.find A T') ρ']
-            else []
+            then Some (Process.Label.Internal (ChorEnv.find A T) ρ (ChorEnv.find A T') ρ')
+            else None
 
         | Choreography.Label.Send B1 e B2 =>
             if Actor.eq_dec A B1 
             then if Actor.eq_dec A B2
-            then (* A = B1 = B2 *) []
+            then (* A = B1 = B2 *) None
             else (* A = B1 ≠ B2 *)
-            [Process.Label.Send e B2]
+            Some (Process.Label.Send e B2)
             else if Actor.eq_dec A B2
             then (* A = B2 ≠ B1 *)
-            [Process.Label.Receive B1 e]
+            Some (Process.Label.Receive B1 e)
             else (* A ≠ B1, A ≠ B2 *)
-            []
+            None
 
         | Choreography.Label.EPR B1 B2 =>
             let (q1,q2) := find_epr_refs B1 B2 T ρ T' ρ' in
             if Actor.eq_dec A B1
             then if Actor.eq_dec A B2
-            then (* self-epr *) self_epr_steps (ChorEnv.find A T) ρ
-            else (* A = B1 *) [Process.Label.EPR B2 q1]
+            then (* self-epr -- does not happen *) None
+            else (* A = B1 *) Some (Process.Label.EPR B2 q1)
             else if Actor.eq_dec A B2
-            then [Process.Label.EPR B1 q2]
-            else []
+            then Some (Process.Label.EPR B1 q2)
+            else None
 
-        | Choreography.Label.Epsilon => []
+        | Choreography.Label.Epsilon => None
         
         | Choreography.Label.If B b tgts =>
             if Actor.eq_dec A B
-            then [Process.Label.SendIf b tgts]
+            then Some (Process.Label.SendIf b tgts)
             else if Actor.Map.FSetProofs.in_dec A tgts
-            then [Process.Label.ReceiveIf b B]
-            else []
+            then Some (Process.Label.ReceiveIf b B)
+            else None
 
         end.
 
     Lemma epp_nonempty_in : forall D0 T cfg T' cfg' l,
-      EPP.Label.epp D0 T cfg T' cfg' l <> [] ->
+      EPP.Label.epp D0 T cfg T' cfg' l <> None ->
       Actor.FSet.In D0 (Choreography.Label.actors l).
     Proof.
       intros; destruct l; simpl in *;

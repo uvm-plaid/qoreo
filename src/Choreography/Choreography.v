@@ -481,6 +481,7 @@ Import Choreography.
       C' = (Pair (Loc A (Expr.QRef q1)) (Loc B (Expr.QRef q2))) ->
       ChorEnv.epr A B T cfg = (q1, q2, T0, cfg') ->
       ChorEnv.Equal T' T0 ->
+      A <> B ->
 
       step (EPR A B) T cfg
            (Label.EPR A B) 
@@ -533,8 +534,10 @@ Proof.
       rewrite Hcfg.
       reflexivity.
     }
-    rewrite <- Heq.
-    auto.
+    { rewrite <- Heq.
+      auto.
+    }
+    { auto. }
 Qed.
 
 
@@ -606,6 +609,7 @@ Inductive WellTyped :
 
     ChorEnv.Empty D ->
     ChorEnv.Empty T ->
+    A <> B ->
 
     WellTyped G D T (Choreography.EPR A B) (Typ.Tensor (Typ.Local A Expr.Typ.QUBIT) (Typ.Local B Expr.Typ.QUBIT))
 
