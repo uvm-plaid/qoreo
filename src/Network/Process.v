@@ -346,28 +346,34 @@ Module Cong.
   #[global] Instance LetInCongProper : forall R,
     Proper (eq ==> Cong.t R ==> Cong.t R ==> Cong.t R) Network.Process.LetIn.
   Proof.
-  Admitted.
-  #[global] Instance PairCongProper : forall R,
-    Proper (Cong.t R ==> Cong.t R ==> Cong.t R) Pair.
-  (*Proof.
-    intros ? ? ?  ? ? ?.
+    intros R ? p ? P1 P1' H1 P2 P2' H2; subst.
     constructor; auto.
   Qed.
-  *)
-  Admitted.
+  #[global] Instance PairCongProper : forall R,
+    Proper (Cong.t R ==> Cong.t R ==> Cong.t R) Pair.
+  Proof.
+    intros R P1 P1' H1 P2 P2' H2.
+    constructor; auto.
+  Qed.
 
 
   #[global] Instance SendIfCongProper : forall R,
     Proper
     (eq ==> Actor.FSet.Equal ==> Cong.t R ==> Cong.t R ==> Cong.t R)
     SendIf.
-  Admitted.
+  Proof.
+    intros R ? ? ? ? ? ? ? ? ? ? ? ?; subst.
+    constructor; auto.
+  Qed.
 
   #[global] Instance ReceiveIfCongProper : forall R,
     Proper
     (eq ==> Cong.t R ==> Cong.t R ==> Cong.t R)
     ReceiveIf.
-  Admitted.
+  Proof.
+    intros R ? ? ? ? ? ? ? ? ?; subst.
+    constructor; auto.
+  Qed.
 
   (*
   (* TODO: move to proofs.v? *)
@@ -754,7 +760,33 @@ End Label.
     Process.step P l P' ->
     Label.Equiv l l' ->
     Process.step P l' P'.
-  Admitted.
+  Proof.
+    intros P l P' l' Hstep.
+    revert l'.
+    induction Hstep; intros l' Hl;
+      subst;
+      try match goal with
+      | [ Hl : Label.Equiv (_ _) _ |- _ ] =>
+        inversion Hl; subst; clear Hl
+      end;
+      try (constructor; auto; fail).
+    * 
+      constructor; auto.
+      Var.Map.Tactics.subst_map; auto.
+    * 
+      apply LetInB; auto.
+      Var.Map.Tactics.subst_map; auto.
+      reflexivity.
+    * constructor; auto.
+      Var.Map.Tactics.subst_map; auto.
+      reflexivity.
+    * constructor; auto.
+      Var.Map.Tactics.subst_map; auto.
+    * constructor; auto.
+      Var.Map.Tactics.subst_map; auto.
+    * constructor; auto.
+      transitivity tgts'; auto.
+  Qed.
 
   Lemma step_cong_l : forall P l P',
     Process.step P l P' ->
@@ -973,7 +1005,16 @@ Module Confluence.
       Cong.t EquivR P1 P1'
       /\
       Cong.t EquivR P2 P2'.
-  Admitted.
+  Proof.
+    intros.
+    dependent induction H.
+    * right. eexists. eexists.
+      split; try reflexivity.
+      split; auto.
+    * inversion H; subst;
+      left; constructor.
+  Qed.
+
 
   (*
   Lemma cong_pair_inversion : forall P1 P2 P',
@@ -1055,8 +1096,6 @@ Module Confluence.
     * inversion H; subst; clear H.
       left. auto.
   Qed.
-
-
 
   Lemma SendIf_cong_L : forall R b tgt P1 P1' P2,
     Cong.Closure R P1 P1' ->
