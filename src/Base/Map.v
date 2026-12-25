@@ -59,7 +59,9 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
 
   Import List.ListNotations.
   Inductive PartitionList {α} : M.t α -> list (M.t α) -> Prop :=
-  | PartitionEq : forall M, PartitionList M [M]
+  | PartitionEq : forall M1 M2,
+    Equal M1 M2 ->
+    PartitionList M1 [M2]
   | PartitionCons : forall M M1 M2 ls,
     Partition M M1 M2 ->
     PartitionList M2 ls ->
@@ -191,10 +193,38 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
 
     (** PartitionList *)
 
+    Lemma PartitionList_proper : forall A (M1 : t A) l1,
+      PartitionList M1 l1 -> 
+      forall M2 l2,
+      Equal M1 M2 ->
+      SetoidList.eqlistA Equal l1 l2 ->
+      PartitionList M2 l2.
+    Proof.
+      intros A M1 l1 H.
+      induction H; intros ? ? HM Hl.
+      * inversion Hl; subst; clear Hl.
+        inversion H4; subst; clear H4.
+        constructor.
+        rewrite <- HM.
+        rewrite H.
+        auto.
+      * inversion Hl; subst; clear Hl.
+        econstructor; eauto.
+        { rewrite <- HM. rewrite <- H3. eauto. }
+        {
+          eapply IHPartitionList; eauto.
+          reflexivity.
+        }
+    Qed.
+
     #[local] Instance PartitionListProper : forall A,
       Proper (@M.Equal A ==> SetoidList.eqlistA M.Equal ==> iff) (@PartitionList A).
     Proof.
-    Admitted.
+      intros A M1 M2 HM l1 l2 Hl.
+      split; intros.
+      * eapply PartitionList_proper; eauto.
+      * eapply PartitionList_proper; try symmetry; eauto. 
+    Qed.
 
 
     (** Domain *)

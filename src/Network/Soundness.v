@@ -586,7 +586,7 @@ Module EpsilonStep.
         ++ (* A ∉ C1' *)
           assert (HWF' : Shape.Choreography.WellFormed C1' s1).
           {
-            erewrite <- Shape.Choreography.wf_preservation;
+            eapply Shape.Choreography.wf_preservation;
                 eauto.
           }
           eapply let_in_C1'; eauto; try reflexivity.
@@ -770,7 +770,7 @@ Module EpsilonStep.
           {
             intros Hins.
             eapply Shape.Choreography.wf_actors in Hins; eauto.
-            erewrite <- Shape.Choreography.wf_preservation; eauto.
+            eapply Shape.Choreography.wf_preservation; eauto.
           }
           assert (~ Actor.FSet.In D0 (Choreography.Pattern.actors p)).
           {
@@ -784,7 +784,7 @@ Module EpsilonStep.
           {
             apply Process.equal_implies_epsilon.
             apply epp_not_in; eauto.
-            erewrite <- Shape.Choreography.wf_preservation;
+            eapply Shape.Choreography.wf_preservation;
                 eauto.
           }
       + (* D0 ∉ C1 *)

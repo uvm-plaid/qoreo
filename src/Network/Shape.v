@@ -144,7 +144,11 @@ Module Process.
     p = Pattern.unit s ->
     Network.Process.Epsilon P1 (unit s) ->
     Network.Process.Epsilon (Network.Process.LetIn p P1 P2) P2.
-  Admitted.
+  Proof.
+    intros ? ? ? ? ? H1; subst.
+    rewrite H1.
+    apply let_in_unit_epsilon_.
+  Qed.
 
 End Process.
 
@@ -196,13 +200,36 @@ Module Choreography.
     * right. apply IHHWF2; auto.
   Qed.
 
-
+  Lemma wf_subst : forall C s,
+    WellFormed C s ->
+    forall σ,
+    WellFormed (Choreography.subst σ C) s.
+  Proof.
+    intros C s HC.
+    induction HC; intros; 
+      simpl; auto;
+      econstructor; auto.
+  Qed.
 
   Lemma wf_preservation : forall C T cfg l C' T' cfg',
     Choreography.step C T cfg l C' T' cfg' ->
     forall s,
-      WellFormed C s <->
+      WellFormed C s ->
       WellFormed C' s.
-  Admitted.
+  Proof.
+    intros ? ? ? ? ? ? ? Hstep.
+    induction Hstep;
+      intros s HWF; subst;
+      inversion HWF; subst; clear HWF;
+      auto;
+      try (econstructor; eauto; fail).
+    * eapply wf_subst; auto.
+    * inversion H5; subst; clear H5.
+      inversion H7; subst; clear H7.
+      econstructor; eauto.
+      econstructor; eauto.
+    * repeat econstructor; eauto.
+    * destruct b; auto. 
+  Qed.
 
 End Choreography.

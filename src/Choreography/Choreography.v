@@ -255,13 +255,19 @@ Module Pattern.
 
 
   #[global] Instance remove_domain_Proper : forall X, Proper (eq ==> ChorEnv.Equal ==> ChorEnv.Equal) (@remove_domain X).
-  Admitted.
+  Proof.
+    intros X ? p ?; subst.
+    induction p as [A p0 | | p1 ? p2];
+      intros σ1 σ2 Hσ;
+      simpl.
+    * rewrite Hσ. reflexivity.
+    * auto.
+    * specialize (IHp1 (remove_domain p2 σ1) (remove_domain p2 σ2)).
+      apply IHp1.
+      apply IHp2; auto.
+  Qed.
 
-  #[global] Instance ChorEnv_concat_Proper : forall X,
-    Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> ChorEnv.Equal)
-      (@ChorEnv.concat X).
-  Admitted.
-  
+
   (* The following judgment, Adds Γ Δ p τ Γ' Δ',
     adds the variables in p of type τ to Γ;Δ will result in Γ';Δ'
   *)

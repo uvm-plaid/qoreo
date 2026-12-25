@@ -9,7 +9,8 @@ PYTHON_GENERATION_EXAMPLES := \
 
 ocaml_module = $(shell printf '%s' '$1' | awk '{ if ($$0 ~ /^[A-Z]+$$/) print substr($$0, 1, 1) tolower(substr($$0, 2)); else print }')
 
-.PHONY: all clean clean-generated $(PYTHON_GENERATION_EXAMPLES) examples
+.PHONY: all clean clean-generated FORCE $(PYTHON_GENERATION_EXAMPLES) examples
+FORCE:
 
 all: CoqMakefile
 	$(MAKE) -f CoqMakefile
@@ -34,8 +35,11 @@ clean-generated:
 	rm -rf generated
 	rm -f extracted/*.cmi extracted/*.cmo extracted/generate_*
 
-%: CoqMakefile
-	$(MAKE) -f CoqMakefile $@
+.PHONY: FORCE
+FORCE:
+
+%.vo: CoqMakefile FORCE
+    $(MAKE) -f CoqMakefile $@
 
 $(PYTHON_GENERATION_EXAMPLES): %: \
 	src/Examples/%.vo \

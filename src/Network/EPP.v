@@ -15,6 +15,8 @@ From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Choreography := Choreography.Choreography.
 
+(* TODO: this file takes too long to compile, move some of the proofs out. *)
+
 Module Typ.
   Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
     match τ with
