@@ -962,7 +962,6 @@ Module Confluence.
       split; auto.
     * inversion H.
   Qed. 
-  Print Process.t.
 
   Lemma cong_letin_inversion : forall p P1 P2 P',
     Cong.t EquivR (Process.LetIn p P1 P2) P' ->
@@ -1104,13 +1103,18 @@ Module Confluence.
   Proof.
   Admitted.
 
+
   Lemma cong_equiv_confluent : forall P P1 P2,
       Cong.t EquivR P P1 ->
       Cong.t EquivR P P2 ->
 
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
+      (*P1 = P2
+      \/
+      Cong.t EquivR P1 P2
+      \/
+      Cong.t EquivR P2 P1
+      \/*)
+      exists P0, Cong.t EquivR P1 P0 /\ Cong.t EquivR P2 P0.
   Proof.
     induction P; intros P01 P02 H1 H2.
     * inversion H1; subst; clear H1.
@@ -1118,11 +1122,11 @@ Module Confluence.
         inversion H; subst; clear H.
         +
           apply cong_LetIn_unit_inversion in H2.
-          destruct H2 as [? | [P0 [? H0]]]; subst.
+          destruct H2 as [? | [P0 [? H0]]]; subst; auto.
           { eexists; split; reflexivity. }
-          exists P0. split; auto.
-          { apply Cong.CBase; auto. }
-          apply Cong.CBase. constructor. constructor.
+          exists P0.
+          split; auto.
+          { constructor; auto. constructor. }
         + apply cong_LetIn_pair_inversion in H2.
           destruct H2 as [? | [H2 | H2]].
           - subst. eexists; split; reflexivity.
@@ -1130,12 +1134,12 @@ Module Confluence.
               subst.
             exists (LetIn p1 (Ret x) (LetIn p2 (Ret x0) x1)).
             split.
-            { apply Cong.CBase; constructor; try reflexivity.
+            { constructor; try reflexivity.
               constructor; try reflexivity.
               auto.
             }
             {
-              apply Cong.CBase. apply Cong.BaseCong.
+              apply Cong.BaseCong.
               apply LetPairRet.
             }
           - destruct H2 as [P2' [P0' [P3' [? [H0 [H3 H2]]]]]];
@@ -1152,11 +1156,11 @@ Module Confluence.
             exists (LetIn p1 P0' (LetIn p2 P3' P2')).
             split.
             {
-              apply Cong.CBase. constructor; auto.
+              constructor; auto.
               constructor; auto.
             }
             {
-              apply Cong.CBase. apply Cong.BaseCong.
+              apply Cong.BaseCong.
               constructor.
             }
 
@@ -1167,12 +1171,10 @@ Module Confluence.
           exists (LetIn p1 (Ret e1) (LetIn p2 (Ret e2) P02')).
           split.
           {
-            apply Cong.CBase.
             constructor; auto; try reflexivity.
             constructor; auto; try reflexivity.
           }
           {
-            apply Cong.CBase.
             apply Cong.BaseCong.
             constructor.
           }
@@ -1182,20 +1184,21 @@ Module Confluence.
       2:{
         inversion H; subst; clear H.
         + apply cong_ret_inversion in H6; subst.
-          exists P2'. split; [ | apply Cong.CBase; auto ].
-          { apply Cong.CBase. repeat constructor. }
+          exists P2'. split; [ | auto ].
+          { repeat constructor. }
         + inversion H6; subst; clear H6.
-          { exists (LetIn p1 P1'0 (LetIn p0 P2'0 P2')).
+          { 
+            exists (LetIn p1 P1'0 (LetIn p0 P2'0 P2')).
             split.
-            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
-            { apply Cong.CBase. constructor; auto. constructor; auto. }
+            { apply Cong.BaseCong. constructor. }
+            { constructor; auto. constructor; auto. }
           }
           {
             inversion H; subst; clear H.
             exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
-            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
-            { apply Cong.CBase. constructor; auto; try reflexivity.
+            { apply Cong.BaseCong. constructor. }
+            { constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
             }
           }
@@ -1203,18 +1206,22 @@ Module Confluence.
         + apply cong_ret_inversion in H6; subst.
           exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
-            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
-            { apply Cong.CBase. constructor; auto; try reflexivity.
+            { apply Cong.BaseCong. constructor. }
+            { constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
             }
 
       }
 
-      destruct (IHP1 P1' P1'0) as [P01 [HP01 HP01']]; auto.
-      destruct (IHP2 P2' P2'0) as [P02 [HP02 HP02']]; auto.
-      exists (LetIn p0 P01 P02).
-      rewrite HP01, HP01', HP02, HP02'.
-      split; reflexivity.
+      destruct (IHP1 P1' P1'0) as [P01 [HP01 HP01']];
+        subst; auto;
+      destruct (IHP2 P2' P2'0) as [P02 [HP02 HP02']];
+        subst; auto.
+      + 
+        exists (LetIn p0 P01 P02).
+        split.
+        { constructor; auto. }
+        { constructor; auto. }
     * apply cong_ret_inversion in H1; subst.
       apply cong_ret_inversion in H2; subst.
       eexists; split; reflexivity.
@@ -1227,7 +1234,7 @@ Module Confluence.
         apply cong_ret_inversion in H4; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
-        { apply Cong.CBase. constructor. constructor. }
+        { constructor. constructor. }
       }
       inversion H2; subst; clear H2.
       2:{
@@ -1236,13 +1243,12 @@ Module Confluence.
         apply cong_ret_inversion in H5; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
-        { apply Cong.CBase. constructor. constructor. }
+        { constructor. constructor. }
       }
       destruct (IHP1 P1' P1'0) as [P01 [HP01 HP01']]; auto.
       destruct (IHP2 P2' P2'0) as [P02 [HP02 HP02']]; auto.
       exists (Pair P01 P02).
-      rewrite HP01, HP01', HP02, HP02'.
-      split; reflexivity.
+      split; constructor; auto.
 
 
     * apply cong_send_inversion in H1; subst.
@@ -1264,10 +1270,8 @@ Module Confluence.
       destruct (IHP2 P2' P2'') as [P02 [HP02 HP02']]; auto.
       exists (SendIf t0 tgts' P01 P02).
       split.
-      + rewrite HP01.
-        rewrite HP02. reflexivity.
-      + rewrite HP01'. rewrite HP02'.
-        apply Cong.CBase; constructor; auto; try reflexivity.
+      + constructor; auto. reflexivity.
+      + constructor; auto.
         rewrite <- Htgts, <- Htgts'. reflexivity.
 
     * apply cong_receiveif_inversion in H1; subst.
@@ -1279,11 +1283,66 @@ Module Confluence.
       destruct (IHP1 P1' P1'') as [P01 [HP01 HP01']]; auto.
       destruct (IHP2 P2' P2'') as [P02 [HP02 HP02']]; auto.
       exists (ReceiveIf t0 P01 P02).
-      split.
-      + rewrite HP01. rewrite HP02. reflexivity.
-      + rewrite HP01'. rewrite HP02'. reflexivity.
+      split; constructor; auto.
   Qed.
 
+  Lemma equiv_confluent' : forall P P1,
+      Equiv P P1 ->
+      forall P2, Cong.t EquivR P P2 ->
+
+      exists P0,
+        Cong.t EquivR P1 P0 /\
+        Equiv P2 P0.
+  Proof.
+    intros P P1 H1.
+    induction H1; intros P02 H2; subst.
+    * exists P02; split; auto. reflexivity.
+    * (* P1 -> P2 => P3   -> P03
+         |        \       /^
+         |         P02'
+         |        /        
+         P1 -> P02
+    *)
+      destruct (cong_equiv_confluent P1 P2 P02)
+        as [P02' [H02 H02']]; auto.
+      destruct (IHClosure P02') as [P03 [H03 H03']]; auto.
+      exists P03.
+      split; auto.
+      apply Cong.CTrans with (P2 := P02'); auto.
+  Qed.
+
+  Lemma equiv_confluent : forall P P1 P2,
+      Equiv P P1 ->
+      Equiv P P2 ->
+
+      exists P0,
+        Equiv P1 P0 /\
+        Equiv P2 P0.
+  Proof.
+    intros P P1 P2 H.
+    revert P2.
+    induction H; intros P02 H2; subst.
+    * exists P02; split; auto. reflexivity.
+    *
+      (*
+          P1 -> P2 => P3
+          ||    ||      \\
+          ||     P01   == P03
+          ||    |
+          P1 => P02
+      *)
+      edestruct (equiv_confluent' P1 P02)
+        as [P01 [H01 H01']];
+        eauto.
+      destruct (IHClosure P01)
+        as [P03 [H03 H03']];
+        auto.
+      exists P03. split; auto.
+      rewrite <- H03'.
+      apply Cong.CBase; auto.
+  Qed.
+
+  (*
   Lemma cong_PairRet_inversion : forall e1 e2 P3,
     Cong.t EquivR (Pair (Ret e1) (Ret e2)) P3 ->
     P3 = (Pair (Ret e1) (Ret e2))
@@ -1314,407 +1373,6 @@ Module Confluence.
       + apply equiv_ret_inversion in H0; subst.
         auto.
   Qed.
-
-  (*
-  Lemma equiv_confluent : forall P P2,
-      Equiv P P2 ->
-      forall P1, Equiv P P1 ->
-
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
-  Proof.
-    intros P P2 H.
-    induction H; intros ? H1; subst.
-    { exists P0. split; auto. reflexivity. }
-    revert P2 P3 H H0 IHClosure.
-    induction H1; intros ? ? P12 P23 IH; subst.
-    {  exists P3. split; try reflexivity.
-      rewrite <- P23.
-      apply Cong.CBase; auto.
-    }
-
-
-    edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
-        eauto.
-    (*
-    P1 -> P2 ==> P3
-          |
-          |=> P20  ==> P30
-          |         /^
-    P1 -> P0 ==> P4
-    
-    *)
-
-
-    (* P0 => P20 
-      thus by IH: exists P0, P1 => P0 /\ P4 => P0
-    *)
-    *)
-
-
-  (* Maybe would be easier if we made the transitivity of Equiv to have a step in it? rather than generic transitivity... *)
-  Lemma cong_equiv1_confluent : forall P P2,
-      Equiv P P2 ->
-      forall P1, Cong.t EquivR P P1 \/ Equiv P P1 ->
-
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
-  Proof.
-    intros ? ? H.
-    induction H; intros ? H1.
-    * subst. exists P0. 
-      split; try reflexivity.
-      destruct H1; auto.
-      apply Cong.CBase; auto.
-    * destruct H1 as [H1 | H1].
-      +
-        (*
-          P1 -> P2 => P3
-                |     |=> P23
-                |=> P02
-          P1 -> P0
-        *)
-        edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
-        eauto.
-        destruct (IHClosure P20) as [P23 [H23 H23']]; auto.
-        exists P23; split; auto.
-        rewrite <- H23; auto.
-
-      + assert (H0' : Cong.t EquivR P2 P3 \/ Equiv P2 P3).
-        { auto. }
-        assert (H' : Cong.t EquivR P1 P2 \/ Equiv P1 P2).
-        { auto. }
-        clear H0 H.
-        revert P2 H' H0' IHClosure.
-        induction H1; subst; intros ? ? ? IHClosure0.
-        - exists P3. split; try reflexivity.
-          transitivity P0; auto.
-          { destruct H'; auto. apply Cong.CBase; auto. }
-          { destruct H0'; auto. apply Cong.CBase; auto. }
-
-        - 
-      (*
-      P1 -> P2 => P0
-      P1 => P4 => P3
-      *)
-      edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
-        eauto.
-      destruct (IHClosure0 P20) as [P23 [H23 H23']]; auto.
-        exists P23; split; auto.
-        rewrite <- H23; auto.
-
-    * eapply cong_equiv_confluent; eauto.
-    * apply IHClosure1 in H1.
-      destruct H1 as [P02 [H02 H02']].
-      (* P0 ==> P02 *)
-      admit.
-  Admitted.
-
-  Lemma equiv_confluent : forall P,
-      forall P1, Equiv P P1 ->
-      forall P2, Equiv P P2 ->
-
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
-  Proof.
-    intros P P1 H1.
-    induction H1; intros ? H2.    
-    * eapply cong_equiv1_confluent; eauto.
-    *
-    (* P1 => P2 => P3
-             |      |=> P023
-              => P02
-             |
-       P1 => P0
-    *)
-    destruct (IHClosure1 P0) as [P02 [H02 H02']]; auto.
-    destruct (IHClosure2 P02) as [P023 [H023 H023']]; auto.
-    exists P023. split; auto.
-    rewrite H02'. auto.
-  Qed.
-
-
-
-(*
-  Lemma cong_confluent_l : forall P P1,
-    Cong.t EquivR P P1 ->
-    forall P2, Equiv P P2 ->
-    exists P0, Equiv P1 P0 /\ Equiv P2 P0.
-  Proof.
-    intros P P1 H.
-    induction H; intros ? HP2;
-      subst; auto.
-    * destruct (IHt1 P1') as [P01 [? ?]]; auto.
-      { constructor; auto. }
-      destruct (IHt2 P2') as [P02 [? ?]]; auto.
-      { constructor; auto. }
-      (* P1 -> P1' -> P01
-         P2 -> P2' -> P02
-         let p2 = P1' in P2' => let p2 = P01 in P02
-          ^
-         let p2 = P1 in P2   => P0
-      *)
-      *)
-
-(*
-  Lemma equiv_confluent' : forall P P1,
-      Equiv P P1 ->
-      forall P2, Cong.t EquivR P P2 ->
-    
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
-  Proof.
-    intros P P1 H1.
-    induction H1; intros ? H2.
-    * eapply cong_equiv_confluent; eauto.
-    * subst. exists P0; split; [constructor; auto | reflexivity].
-    * (* P1 =>* P2 =>* P3 
-                \
-                 ?
-                /
-         P1 -> P0
-      *)
-      destruct (IHClosure1 P0) as [P10 [H10 H10']]; auto.
-  Abort.
   *)
-
-  (*
-  (* Idea: EquivLR P0 P1 P2 will hold if P1 <- P0 -> P2 *)
-  Inductive EquivLR : Process.t -> Process.t -> Process.t -> Prop :=
-  | Equiv0 : forall P0 P1 P2,
-    P0 = P1 -> P0 = P2 ->
-    EquivLR P0 P1 P2
-  | EquivL : forall P1' P0 P1 P2,
-    Cong.t EquivR P1' P1 ->
-    EquivLR P0 P1' P2 ->
-    EquivLR P0 P1 P2
-  | EquivR : forall P2' P0 P1 P2,
-    Cong.t EquivR P2' P2 ->
-    EquivLR P0 P1 P2' ->
-    EquivLR P0 P1 P2.
-
-  Lemma EquivLR_confluence : forall P0 P1 P2,
-    EquivLR P0 P1 P2 ->
-    exists P0', Equiv P1 P0' /\ Equiv P2 P0'.
-  Proof.
-    intros ? ? ? H.
-    induction H; subst.
-    * eexists; split; reflexivity.
-    * 
-
-  Lemma EquivL' : forall P1 P1',
-    Equiv P1 P1' ->
-    forall P2, EquivLR P1' P2 ->
-    EquivLR P1 P2.
-  Proof.
-    intros P1 P1' H.
-    induction H; intros ? H2.
-    * eapply EquivL; eauto.
-    * subst. auto.
-    * eapply IHClosure1.
-      eapply IHClosure2.
-      auto.
-  Qed.
-
-  Lemma EquivR' : forall P2 P2',
-    Equiv P2 P2' ->
-    forall P1, EquivLR P1 P2' ->
-    EquivLR P1 P2.
-  Proof.
-    intros P2 P2' H.
-    induction H; intros ? H1.
-    * eapply EquivR; eauto.
-    * subst. auto.
-    * eapply IHClosure1.
-      eapply IHClosure2.
-      auto.
-  Qed.
-  Lemma EquivLR_spec : forall P1' P2' P1 P2,
-    EquivLR P1' P2' ->
-    Equiv P1 P1' ->
-    Equiv P2 P2' ->
-    EquivLR P1 P2.
-  Proof.
-    intros.
-    eapply EquivL'; eauto.
-    eapply EquivR'; eauto.
-  Qed.
-
-  Lemma EquivLR_confluent : forall P1 P2,
-    EquivLR P1 P2 ->
-    exists P0', Equiv P1 P0' /\ Equiv P2 P0'.
-  Proof.
-    intros ? ? H.
-    induction H; subst; auto.
-    * exists P2; split; reflexivity.
-    * destruct IHEquivLR as [P0' [HP1' HP2]].
-      exists P0'. split; auto.
-      rewrite <- HP1'.
-      constructor; auto.
-    * destruct IHEquivLR as [P0' [HP1' HP2]].
-      exists P0'. split; auto.
-      rewrite <- HP2.
-      constructor; auto.
-  Qed.
-
-
-  Lemma Equiv_EquivLR : forall P P1,
-    Equiv P P1 ->
-    forall P2, Equiv P P2 ->
-    EquivLR P1 P2.
-  Proof.
-    intros P P1 H1.
-    induction H1; intros P H2.
-    * eapply EquivR'.
-    
-    revert H. revert P2.
-      induction H2; intros ? H1.
-      + admit (* lemma *).
-      + subst. 
-      
-
-  Inductive Equiv' : Process.t -> Process.t -> Prop :=
-  | Equiv0 : forall P1 P2, P1 = P2 -> Equiv' P1 P2
-  | EquivL : forall P1 P2 P0,
-    Cong.t EquivR P0 P1 ->
-    Equiv' P1 P2 ->
-    Equiv' P0 P2
-  .
-
-  #[local] Instance Equiv'_refl : Reflexive Equiv'.
-  Proof.
-    intros P. apply Equiv0; auto.
-  Qed.
-  #[local] Instance Equiv'_trans : Transitive Equiv'.
-  Proof.
-    intros P1 P2 P3 H12. revert P3.
-    induction H12; intros ? H23; subst; auto.
-    * eapply EquivL; eauto.
-  Qed.
-
-  Lemma equiv_equiv' : forall P1 P2,
-    Equiv P1 P2 ->
-    Equiv' P1 P2.
-  Proof.
-    intros P1 P2 H.
-    induction H; subst.
-    + eapply EquivL; eauto.
-      reflexivity.
-    + reflexivity.
-    + rewrite IHClosure1; auto.  
-  Qed.
-
-  (*
-  Lemma equiv'_confluent1 : forall P P1,
-    Equiv' P P1 ->
-    forall P2, Cong.t Process.EquivR P P2 ->
-    exists P0, Equiv' P1 P0 /\ Equiv' P2 P0.
-  Proof.
-    intros P P1 H1.
-    induction H1; intros ? H2.
-    * subst.
-      exists P0; split; try reflexivity.
-      eapply EquivL; eauto. reflexivity.
-    * (*
-        P0 -H-> P1 =H1=> P2
-        P0 -H2-> P3
-       *)
-       destruct cong_equiv_confluent 
-        with (P := P0) (P1 := P1) (P2 := P3)
-        as [P00 [HP0 HP0']];
-        eauto.
-       exists P00.
-       split; apply equiv_equiv'; auto.
-       *)
-
-  Lemma equiv'_confluent : forall P P1 P2,
-    Equiv' P P1 ->
-    Equiv' P P2 ->
-    exists P0, Equiv' P1 P0 /\ Equiv' P2 P0.
-  Proof.
-    intros P P1 P2 H1. revert P2.
-    induction H1; intros ? H2.
-    * subst; eexists; split; eauto. reflexivity.
-    * (*  P0 -H-> P1 -H1->* P2
-                              \
-                               P20
-          P0 -H2->* P3
-       *)  
-       revert P1 P2 H1 H IHEquiv'.
-       induction H2; intros ? ? H1 ? IHEquiv0.
-       + subst. exists P3. split; try reflexivity.
-         eapply EquivL; eauto.
-        + (* P0 -H-> P1 =H2=> P2
-             |        \ 
-          H0 |        P13
-             |  ----^     \
-             | /           P134
-            \/            / 
-             P3   =H1=> P4
-        *)
-          destruct cong_equiv_confluent
-            with (P := P0) (P1 := P1) (P2 := P3)
-            as [P13 [HP13 HP13']];
-            auto.
-          destruct (IHEquiv0 P13) as [P134 [HP134 HP134']]; auto.
-          {
-            apply equiv_equiv'; auto.
-          }
-
-
-  Lemma equiv_confluent : forall P P1,
-      Equiv P P1 ->
-      forall P2, Equiv P P2 ->
-    
-      exists P0,
-        Equiv P1 P0 /\
-        Equiv P2 P0.
-  Proof.
-    intros ? ? H1.
-    induction H1; intros ? H2.
-    * revert P2 H.
-      induction H2; intros ? H1.
-      + eapply cong_equiv_confluent; eauto.
-      + subst. exists P0; split; auto.
-        { reflexivity. } 
-        constructor; auto.
-      + (*
-          P1 ==> P2 ==> P3
-                  \       \
-                  P02 ==> P03
-                  /
-          P1 ->  P0
-         *) 
-        edestruct (IHClosure1 P0) as [P20 [H20 H20']]; eauto.
-        edestruct (IHClosure2 P20) as [P30 [H30 H30']]; eauto.
-      exists P30. split; auto.
-      { rewrite H20'. auto. }
-    * subst. exists P0. split; auto. reflexivity.
-    * (* P1 ==> P2 ==> P3
-                 \      \
-                  P20 - P30
-                 /
-         P1 ==> P0 *)
-      edestruct (IHClosure1 P0) as [P20 [H20 H20']]; eauto.
-      edestruct (IHClosure2 P20) as [P30 [H30 H30']]; eauto.
-      exists P30. split; auto.
-      { rewrite H20'. auto. }
-  Qed.
-    
-    edestruct (IHClosure2 P3) as [P3_0 [? ?]]; eauto.
-      (* P3 == P3_0 == P00 *)
-      (* P0 == P1 == P2 == P00 *)
-      destruct (IHClosure1 P3_0) as [P00 [? ?]]; eauto.
-      {
-        rewrite H1_. rewrite H1_0. auto.
-      }
-      exists P00.
-      split.
-      + rewrite <- H1_0.
-      *)
 
 End Confluence.
