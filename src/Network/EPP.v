@@ -66,10 +66,6 @@ Import Actor.Map.Tactics.
 
 
 
-(* TODO: can move this to Choreography.v *)
-
-
-
 Module Process.
 
     
@@ -449,30 +445,6 @@ Module Process.
             rewrite (H X); auto with var_db
         end.
 
-    (*
-        (* self-EPR *)
-        apply Expr.WTPair
-        with (Δ1 := Var.Map.empty _)
-            (Δ2 := Var.Map.empty _)
-            (Θ1 := Var.Map.empty _)
-            (Θ2 := Var.Map.empty _).
-        3:{ specialize (H B). rewrite H.
-            auto with var_db.
-        }
-        3:{
-        specialize (H0 B). rewrite H0.
-        auto with var_db.
-        }
-        2:{
-        constructor. constructor; auto with var_db.
-        }
-        {
-        constructor; auto.
-        constructor; auto.
-        constructor; auto with var_db.
-        }
-    *)
-
     * (* IF *)
         ChorEnv.specialize_partition A0.
         Actor.Map.Tactics.compare A0 A.
@@ -522,7 +494,7 @@ Module Network.
     EPP_N s C N
     | EPP_N_add : forall A PA N,
     Actor.Map.MapsTo A PA N ->
-    Process.Equiv PA (Process.epp A C s) ->
+    Process.Epsilon PA (Process.epp A C s) ->
     EPP_N s C (Actor.Map.remove A N) ->
     EPP_N s C N.
 
@@ -534,26 +506,6 @@ Module Label.
     (* Only used for proofs *)
     Import Base.Config.
     
-    (* self-EPRs are now ruled out 
-    (* a sequence of steps that can happen
-       when a self-EPR operation happens *)
-    Definition self_epr_steps T ρ : list Process.Label.t :=
-      match Config.new false T ρ with
-      | (q1,T1,ρ1) => (*ρ ⊗ ∣0⟩⟨0∣*)
-        let ρH :=  (*ρ ⊗ ∣+⟩⟨+∣*)
-          Config.apply_gate Config.Unitary.H [q1] T1 ρ1 in
-        match Config.new false T1 ρH with
-        | (q2,T2,ρ2) => (*ρ1 ⊗ ∣0⟩⟨0∣*)
-          let ρ' := Config.apply_gate Config.Unitary.CNOT [q1;q2] T2 ρ2 in
-
-            [(* init q1 *) Process.Label.Internal T ρ T1 ρ1;
-            (* H q1 *) Process.Label.Internal T1 ρ1 T1 ρH;
-            (* init q2 *) Process.Label.Internal T1 ρH T2 ρ2;
-            (* CNOT q1 q2 *) Process.Label.Internal T2 ρ2 T2 ρ'
-            ]
-        end
-      end.
-      *) 
 
     (* Assume T and T' will differ only via the new references *)
     Definition find_epr_refs (A B : Actor.t) T ρ (T' : ChorEnv.t nat) (ρ' : Config.t) :=

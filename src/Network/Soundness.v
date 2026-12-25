@@ -82,7 +82,7 @@ Proof.
     + 
       erewrite Shape.Pattern.wf_eq; eauto.
       rewrite IHC1, IHC2; auto.
-      constructor.
+      apply Process.Cong.CBase.
       apply Network.Process.Cong.CLetIn; try reflexivity.
       f_equiv.
       rewrite remove_domain_eq.
@@ -184,13 +184,13 @@ Proof.
 Qed.
 
 
-(* this is equiv not equal because of
+(* this is epsilon not equal because of
   (Ret v1, Ret v2) -eps-> Ret (v1,v2) *)
 Lemma epp_value : forall V,
   Choreography.Val V ->
   forall B s, Shape.Choreography.WellFormed V s ->
   exists v, 
-    Network.Process.Equiv
+    Network.Process.Epsilon
       (EPP.Process.epp B V s)
       (Network.Process.Ret v)
     /\ Expr.Val v.
@@ -209,7 +209,7 @@ Proof.
     destruct (IHHV2 B s2) as [v2' [IHV2 ?]]; auto.
     exists (Expr.Pair v1' v2').
     split.
-    { rewrite IHV1, IHV2. apply Process.equiv_of_R. constructor. }
+    { rewrite IHV1, IHV2. apply Process.epsilon_of_R. constructor. }
     { constructor; auto. }
 Qed.
 
@@ -241,7 +241,7 @@ Qed.
 
 
 
-Module EquivStep.
+Module EpsilonStep.
   (*
       P1 -eps-> P1' -l-> P2' -eps-> P0
                                     ^
@@ -250,22 +250,22 @@ Module EquivStep.
                                     P2
   *)
   Record t P1 l P2 : Prop :=
-  equiv_step {
+  epsilon_step {
     pre_step : Process.t;
     post_step : Process.t;
     tgt : Process.t;
-    pre_equiv : Network.Process.Equiv P1 pre_step;
+    pre_epsilon : Network.Process.Epsilon P1 pre_step;
     step : Network.Process.step pre_step l post_step;
-    post_equiv : Network.Process.Equiv post_step tgt;
-    tgt_equiv : Network.Process.Equiv P2 tgt
+    post_epsilon : Network.Process.Epsilon post_step tgt;
+    tgt_epsilon : Network.Process.Epsilon P2 tgt
   }.
 
   Lemma process_step : forall P1 l P2,
     Network.Process.step P1 l P2 ->
-    EquivStep.t P1 l P2.
+    EpsilonStep.t P1 l P2.
   Proof.
     intros.
-    apply equiv_step with
+    apply epsilon_step with
       (pre_step := P1)
       (post_step := P2)
       (tgt := P2);
@@ -273,44 +273,44 @@ Module EquivStep.
   Qed.
 
 
-  #[global] Instance equiv_step_Proper :
-    Proper (Network.Process.Equal ==> Process.Label.Equiv ==> Network.Process.Equal ==> iff) EquivStep.t.
+  #[global] Instance epsilon_step_Proper :
+    Proper (Network.Process.Equal ==> Process.Label.Epsilon ==> Network.Process.Equal ==> iff) EpsilonStep.t.
   Proof.
     intros P1 P1' H1 l l' Hl P2 P2' H2.
     split; inversion 1.
-    * apply equiv_step
+    * apply epsilon_step
        with (pre_step := pre_step)
             (post_step := post_step)
             (tgt := tgt);
         auto.
       + transitivity P1; auto.
-        apply Process.equal_implies_equiv.
+        apply Process.equal_implies_epsilon.
         symmetry; auto.
       + rewrite <- Hl. auto.
       + transitivity P2; auto. 
-        apply Process.equal_implies_equiv.
+        apply Process.equal_implies_epsilon.
         symmetry; auto.
-    * apply equiv_step
+    * apply epsilon_step
        with (pre_step := pre_step)
             (post_step := post_step)
             (tgt := tgt);
         auto.
       + transitivity P1'; auto.
-        apply Process.equal_implies_equiv; auto.
+        apply Process.equal_implies_epsilon; auto.
       + rewrite Hl. auto.
       + transitivity P2'; auto. 
-        apply Process.equal_implies_equiv; auto.
+        apply Process.equal_implies_epsilon; auto.
   Qed.
 
 
-  Lemma equiv_step_left : forall P1 P1' l P2,
-    Network.Process.Equiv P1 P1' ->
-    EquivStep.t P1' l P2 ->
-    EquivStep.t P1 l P2.
+  Lemma epsilon_step_left : forall P1 P1' l P2,
+    Network.Process.Epsilon P1 P1' ->
+    EpsilonStep.t P1' l P2 ->
+    EpsilonStep.t P1 l P2.
   Proof.
     intros P1 P1' l P2 Hequiv Hstep.
     destruct Hstep.
-    apply equiv_step
+    apply epsilon_step
        with (pre_step := pre_step)
             (post_step := post_step)
             (tgt := tgt); auto.
@@ -319,16 +319,16 @@ Module EquivStep.
 
   
 
-  Lemma equiv_step_right : forall P1 l P2 P2',
-    Network.Process.Equiv P2 P2' ->
-    EquivStep.t P1 l P2' <->
-    EquivStep.t P1 l P2.
+  Lemma epsilon_step_right : forall P1 l P2 P2',
+    Network.Process.Epsilon P2 P2' ->
+    EpsilonStep.t P1 l P2' <->
+    EpsilonStep.t P1 l P2.
   Proof.
     intros ? ? ? ? Hequiv.
     split.
     * intros [? ? ? ? ? ? ?].
       (* P2 -eps-> P2' -eps-> tgt *)
-      apply equiv_step with
+      apply epsilon_step with
         (pre_step := pre_step)
         (post_step := post_step)
         (tgt := tgt);
@@ -337,28 +337,28 @@ Module EquivStep.
     * intros [? ? ? ? ? ? ?].
       (* P2 -eps-> P2' *)
       (* P2 -eps-> tgt *)
-      edestruct (Process.Confluence.equiv_confluent P2 P2')
+      edestruct (Process.Confluence.epsilon_confluent P2 P2')
         as [P0 [HP2' Htgt]];
         eauto.
-      apply equiv_step with
+      apply epsilon_step with
         (pre_step := pre_step)
         (post_step := post_step)
         (tgt := P0);
         auto.
-        rewrite post_equiv. auto.
+        rewrite post_epsilon. auto.
   Qed.
 
 
-  Lemma equiv_step_proper : forall P1 P1' l1 P2 P2' l2,
-    Network.Process.Equiv P1 P1' ->
-    EquivStep.t P1' l1 P2' ->
-    Network.Process.Equiv P2 P2' ->
-    Process.Label.Equiv l1 l2 ->
-    EquivStep.t P1 l2 P2.
+  Lemma epsilon_step_proper : forall P1 P1' l1 P2 P2' l2,
+    Network.Process.Epsilon P1 P1' ->
+    EpsilonStep.t P1' l1 P2' ->
+    Network.Process.Epsilon P2 P2' ->
+    Process.Label.Epsilon l1 l2 ->
+    EpsilonStep.t P1 l2 P2.
   Proof.
     intros ? ? ? ? ? ? H1 Hstep H2 Hl.
     destruct Hstep as [P1'' P2'' P0 H1' Hstep H2'' H2'].
-    apply equiv_step with
+    apply epsilon_step with
         (pre_step := P1'')
         (post_step := P2'')
         (tgt := P0).
@@ -369,17 +369,17 @@ Module EquivStep.
   Qed.
 
   Lemma let_in_C1 : forall p P1 P2 l p' P1' P2',
-      EquivStep.t P1 l P1' ->
+      EpsilonStep.t P1 l P1' ->
       Network.Process.Equal P2 P2' ->
       p = p' ->
-      EquivStep.t (Network.Process.LetIn p P1 P2)
+      EpsilonStep.t (Network.Process.LetIn p P1 P2)
                   l
                   (Network.Process.LetIn p' P1' P2').
   Proof.
     intros p P1 P2 l p' P1' P2' Hstep HP2 ?; subst.
     destruct Hstep as [P0 P0' P0'' H0 Hstep0 H0' H1'].
     (* P1 ->eps P0 -l-> P0' ->eps P1' *)
-    apply equiv_step with
+    apply epsilon_step with
         (pre_step := (Network.Process.LetIn p' P0 P2))
         (post_step := (Network.Process.LetIn p' P0' P2))
         (tgt := (Network.Process.LetIn p' P0'' P2)).
@@ -390,77 +390,77 @@ Module EquivStep.
     * symmetry in HP2.
       f_equiv; auto.
     * symmetry in HP2.
-      apply Process.equal_implies_equiv in HP2.
+      apply Process.equal_implies_epsilon in HP2.
       rewrite HP2.
       rewrite H1'.
       reflexivity.
   Qed.
 
   Lemma let_in_C1' : forall p P1 P2 l P2' s,
-      EquivStep.t P1 l (Shape.Process.unit s) ->
+      EpsilonStep.t P1 l (Shape.Process.unit s) ->
       p = Shape.Pattern.unit s ->
-      Network.Process.Equiv P2 P2' ->
-      EquivStep.t (Network.Process.LetIn p P1 P2)
+      Network.Process.Epsilon P2 P2' ->
+      EpsilonStep.t (Network.Process.LetIn p P1 P2)
                   l
                   P2'.
   Proof.
     intros.
-    rewrite equiv_step_right; eauto.
+    rewrite epsilon_step_right; eauto.
 
-    rewrite equiv_step_right
+    rewrite epsilon_step_right
       with (P2 := (Process.LetIn (Shape.Pattern.unit s) (Shape.Process.unit s) P2)).
     2:{
-      eapply Shape.Process.let_in_unit_equiv_.
+      eapply Shape.Process.let_in_unit_epsilon_.
     }
     eapply let_in_C1; auto; try reflexivity.
   Qed.
     
 
   Lemma let_in_C2 : forall p P1 P2 l P2' s,
-    EquivStep.t P2 l P2' ->
-    Network.Process.Equiv P1 (Shape.Process.unit s) ->
+    EpsilonStep.t P2 l P2' ->
+    Network.Process.Epsilon P1 (Shape.Process.unit s) ->
     p = Shape.Pattern.unit s ->
-    EquivStep.t (Network.Process.LetIn p P1 P2)
+    EpsilonStep.t (Network.Process.LetIn p P1 P2)
                 l
                 (Network.Process.LetIn p P1 P2').
   Proof.
     intros p P1 P2 l P2' s Hstep H1 Hp; subst.
     destruct Hstep as [P0 P0' P0'' H0 Hstep0 H0' H0''].
 
-    apply equiv_step with
+    apply epsilon_step with
         (pre_step := P0)
         (post_step := P0')
         (tgt := P0'');
       auto.
 
     * rewrite H1.
-      rewrite Shape.Process.let_in_unit_equiv; eauto.
+      rewrite Shape.Process.let_in_unit_epsilon; eauto.
       reflexivity.
     * rewrite H1.
-      rewrite Shape.Process.let_in_unit_equiv; auto.
+      rewrite Shape.Process.let_in_unit_epsilon; auto.
       reflexivity.
   Qed.
 
   Lemma let_in_C2' :forall p P1 P2 l P2' s,
-    EquivStep.t P2 l P2' ->
-    Network.Process.Equiv P1 (Shape.Process.unit s) ->
+    EpsilonStep.t P2 l P2' ->
+    Network.Process.Epsilon P1 (Shape.Process.unit s) ->
     p = Shape.Pattern.unit s ->
-    EquivStep.t (Network.Process.LetIn p P1 P2)
+    EpsilonStep.t (Network.Process.LetIn p P1 P2)
                 l
                 P2'.
   Proof.
     intros p P1 P2 l P2' s Hstep H1 Hp; subst.
-    eapply equiv_step_proper; eauto;
+    eapply epsilon_step_proper; eauto;
       try reflexivity.
     rewrite H1.
-    apply Shape.Process.let_in_unit_equiv_.
+    apply Shape.Process.let_in_unit_epsilon_.
   Qed.
 
 
   Lemma pair_C1 : forall P1 P2 l P1' P2',
-      EquivStep.t P1 l P1' ->
+      EpsilonStep.t P1 l P1' ->
       Network.Process.Equal P2 P2' ->
-      EquivStep.t (Network.Process.Pair P1 P2)
+      EpsilonStep.t (Network.Process.Pair P1 P2)
                   l
                   (Network.Process.Pair P1' P2').
   Proof.
@@ -468,7 +468,7 @@ Module EquivStep.
     destruct Hstep as [P0 P0' P0'' H0 Hstep0 H0' H0''].
     (* P1 ->eps P0 -l-> P0' ->eps P1' *)
 
-    apply equiv_step with
+    apply epsilon_step with
           (pre_step := (Network.Process.Pair P0 P2))
           (post_step := (Network.Process.Pair P0' P2))
           (tgt := (Network.Process.Pair P0'' P2));
@@ -480,24 +480,24 @@ Module EquivStep.
     * f_equiv. rewrite H0'; reflexivity.
     * rewrite H0''.
       symmetry in HP2. 
-      apply Process.equal_implies_equiv in HP2.
+      apply Process.equal_implies_epsilon in HP2.
       rewrite HP2.
       reflexivity.
   Qed.
 
   Lemma pair_C2 : forall P1 P2 l P1' P2' v,
-      EquivStep.t P2 l P2' ->
+      EpsilonStep.t P2 l P2' ->
       Expr.Val v ->
-      Network.Process.Equiv P1 (Network.Process.Ret v) ->
-      Network.Process.Equiv P1' (Network.Process.Ret v) ->
-      EquivStep.t (Network.Process.Pair P1 P2)
+      Network.Process.Epsilon P1 (Network.Process.Ret v) ->
+      Network.Process.Epsilon P1' (Network.Process.Ret v) ->
+      EpsilonStep.t (Network.Process.Pair P1 P2)
                   l
                   (Network.Process.Pair P1' P2').
   Proof.
     intros P1 P2 l P1' P2' v Hstep Hv HP1 HP2.
     destruct Hstep as [P0 P0' P0'' H0 Hstep0 H0' H0''].
     
-    apply equiv_step with
+    apply epsilon_step with
           (pre_step := Network.Process.Pair (Network.Process.Ret v) P0)
           (post_step := Network.Process.Pair (Network.Process.Ret v) P0')
           (tgt := Network.Process.Pair (Network.Process.Ret v) P0'');
@@ -516,35 +516,38 @@ Module EquivStep.
     Actor.FSet.Subset
         (Choreography.Label.actors l)
         (Choreography.actors C).
-  Admitted.
+  Proof.
+    intros ? ? ? ? ? ? ? Hstep.
+    induction Hstep; simpl in *;
+      try rewrite IHHstep;
+      intros D Hin;
+      Actor.simplify.
+    * exfalso.
+      rewrite Actor.Map.FSetProperties.empty_iff in Hin;
+        auto.
+    * destruct Hin; auto.
+      right.
+      rewrite H0 in H3.
+      Actor.simplify.
+  Qed.
 
-  (*
-  Fixpoint multi_step (l : list Process.Label.t) P P' :=
-    match l with
-    | [] => exists P0, Process.Equiv P P0 /\ Process.Equiv P' P0
-    | [l0] => EquivStep.t P l0 P'
-    | l0::l' => exists P0, EquivStep.t P l0 P0 /\ multi_step l' P0 P'
-    end.
-    *)
 
   Definition label_relation (l : Label.t) T ρ T' ρ' (A : Actor.t) P P' :=
     (*multi_step (EPP.Label.epp A T ρ T' ρ' l) P P'.*)
     match EPP.Label.epp A T ρ T' ρ' l with
-    | Some l0 => EquivStep.t P l0 P'
-    | None => exists P0, Process.Equiv P P0 /\ Process.Equiv P' P0
+    | Some l0 => EpsilonStep.t P l0 P'
+    | None => exists P0, Process.Epsilon P P0 /\ Process.Epsilon P' P0
     end.
 
 
-      (* may be a completeness challenge here since there are two steps that a self-send must take *)
-
-  Lemma step_epp_equiv_step : forall C T ρ l C' T' ρ',
+  Lemma step_epp_epsilon_step : forall C T ρ l C' T' ρ',
     Choreography.step C T ρ l C' T' ρ' ->
     forall s, Shape.Choreography.WellFormed C s ->
     forall D0 l0,
     (* do not support equiv steps or EPR self-send *)
     EPP.Label.epp D0 T ρ T' ρ' l = Some l0 ->
     
-    EquivStep.t (EPP.Process.epp D0 C s) l0 (EPP.Process.epp D0 C' s).
+    EpsilonStep.t (EPP.Process.epp D0 C s) l0 (EPP.Process.epp D0 C' s).
   Proof.
     intros ? ? ? ? ? ? ? Hstep.
     induction Hstep;
@@ -553,7 +556,7 @@ Module EquivStep.
       try (inversion Hl0; subst; clear Hl0; auto; fail).
     
     * 
-      assert (IH : EquivStep.t (EPP.Process.epp D0 C1 s1)
+      assert (IH : EpsilonStep.t (EPP.Process.epp D0 C1 s1)
                       l0
                       (EPP.Process.epp D0 C1' s1)).
       { eapply IHHstep; eauto. }
@@ -595,8 +598,8 @@ Module EquivStep.
               erewrite Shape.Choreography.wf_actors; eauto.
           }
           (* Must be the case that C1 -eps-> unit *)
-          rewrite equiv_step_right; eauto.
-          apply Process.equal_implies_equiv.
+          rewrite epsilon_step_right; eauto.
+          apply Process.equal_implies_epsilon.
           apply epp_not_in; eauto.
           
     * inversion H6; subst; clear H6.
@@ -632,14 +635,14 @@ Module EquivStep.
       constructor; auto.
       rewrite H0. ChorEnv.simplify.
 
-    * apply EquivStep.pair_C1; try reflexivity.
+    * apply EpsilonStep.pair_C1; try reflexivity.
       eapply IHHstep; eauto.
 
     * (* Because C1 is a value, [C1]_A = Ret v1 for a value v1. *) 
       rename H2 into HWF1, H4 into HWF2.
       apply epp_value with (B := D0) in HWF1; auto.
       destruct HWF1 as [v [Hv Hval]].
-      eapply EquivStep.pair_C2; eauto.
+      eapply EpsilonStep.pair_C2; eauto.
 
     * Actor.simplify.
       + (* D0 = B *) 
@@ -709,7 +712,7 @@ Module EquivStep.
   Qed.
 
 
-  Lemma step_equiv_step : forall C T ρ l C' T' ρ',
+  Lemma step_epsilon_step : forall C T ρ l C' T' ρ',
     Choreography.step C T ρ l C' T' ρ' ->
     forall s, Shape.Choreography.WellFormed C s ->
     forall D0 l0,
@@ -717,33 +720,31 @@ Module EquivStep.
     EPP.Label.epp D0 T ρ T' ρ' l = Some l0 ->
 
     forall P P',
-    Process.Equiv P (EPP.Process.epp D0 C s) ->
-    Process.Equiv P' (EPP.Process.epp D0 C' s) ->
+    Process.Epsilon P (EPP.Process.epp D0 C s) ->
+    Process.Epsilon P' (EPP.Process.epp D0 C' s) ->
     
-    EquivStep.t P l0 P'.
+    EpsilonStep.t P l0 P'.
   Proof.
     intros ? ? ? ? ? ? ? Hstep ? Hs D0 l0 Hl0.
     intros P P' HP HP'.
-    Search t.
-    eapply equiv_step_left with (P1' := (EPP.Process.epp D0 C s));
+    eapply epsilon_step_left with (P1' := (EPP.Process.epp D0 C s));
       auto.
-    erewrite <- equiv_step_right with (P2' := (EPP.Process.epp D0 C' s));
+    erewrite <- epsilon_step_right with (P2' := (EPP.Process.epp D0 C' s));
       auto.
-    eapply step_epp_equiv_step; eauto.
+    eapply step_epp_epsilon_step; eauto.
   Qed.
 
 
 
   (* TODO: move to process.v *)
 
-
-  Lemma step_epp_equiv : forall C T ρ l C' T' ρ',
+  Lemma step_epp_epsilon : forall C T ρ l C' T' ρ',
     Choreography.step C T ρ l C' T' ρ' ->
     forall s, Shape.Choreography.WellFormed C s ->
     forall D0,
     EPP.Label.epp D0 T ρ T' ρ' l = None ->
     
-    Process.Equiv (EPP.Process.epp D0 C s) (EPP.Process.epp D0 C' s).
+    Process.Epsilon (EPP.Process.epp D0 C s) (EPP.Process.epp D0 C' s).
   Proof.
     intros ? ? ? ? ? ? ? Hstep.
     induction Hstep;
@@ -775,14 +776,13 @@ Module EquivStep.
           {
             rewrite Shape.Pattern.wf_actors; eauto.
           }
-          eapply Shape.Process.let_in_unit_equiv.
+          eapply Shape.Process.let_in_unit_epsilon.
           {
-            Search EPP.Pattern.epp.
             eapply EPP.Process.project_nonparticipant_pattern_to_unit;
               eauto.
           }
           {
-            apply Process.equal_implies_equiv.
+            apply Process.equal_implies_epsilon.
             apply epp_not_in; eauto.
             erewrite <- Shape.Choreography.wf_preservation;
                 eauto.
@@ -799,7 +799,7 @@ Module EquivStep.
     * Actor.simplify.
       inversion H8; subst; clear H8.
       compare_in_next; Actor.simplify; subst; try contradiction.
-      eapply Process.equal_implies_equiv.
+      eapply Process.equal_implies_epsilon.
       erewrite epp_subst; eauto.
       ChorEnv.simplify.
       rewrite Process.subst_Empty; auto.
@@ -814,7 +814,7 @@ Module EquivStep.
       }
       (* D0 ∈ v1 ∪ v2 *)
       etransitivity.
-      { apply Process.equiv_of_R. constructor. }
+      { apply Process.epsilon_of_R. constructor. }
       repeat compare_in_next.
       + reflexivity.
       + f_equiv.
@@ -827,13 +827,13 @@ Module EquivStep.
         {
           rewrite Shape.Pattern.wf_actors; eauto.
         }
-        eapply Shape.Process.let_in_unit_equiv.
+        eapply Shape.Process.let_in_unit_epsilon.
         { eapply EPP.Process.project_nonparticipant_pattern_to_unit; 
             eauto.
         }
         {
           erewrite Shape.Pattern.wf_eq; eauto.
-          apply Process.equal_implies_equiv.
+          apply Process.equal_implies_epsilon.
           eapply epp_not_in; eauto.
         }
       + assert (~ Actor.FSet.In D0 (Shape.actors s0)).
@@ -845,20 +845,20 @@ Module EquivStep.
         {
           rewrite Shape.Pattern.wf_actors; eauto.
         }
-        eapply Shape.Process.let_in_unit_equiv.
+        eapply Shape.Process.let_in_unit_epsilon.
         { eapply EPP.Process.project_nonparticipant_pattern_to_unit; 
             eauto.
         }
         {
           erewrite Shape.Pattern.wf_eq; eauto.
-          apply Process.equal_implies_equiv.
+          apply Process.equal_implies_epsilon.
           eapply epp_not_in; eauto.
         }
       + Actor.simplify.
 
     * inversion H4; subst; clear H4.
       compare_in_next; Actor.simplify.
-      apply Process.equiv_of_R.
+      apply Process.epsilon_of_R.
       constructor.
       
     * compare_in_next.
@@ -882,7 +882,7 @@ Module EquivStep.
         try discriminate.
       rewrite H0 in HX.
       compare_in_next; try contradiction.
-      apply Process.equal_implies_equiv.
+      apply Process.equal_implies_epsilon.
       destruct b.
       + (* D0 ∉ C1 *) 
         erewrite epp_not_in; eauto; try reflexivity.
@@ -894,7 +894,7 @@ Module EquivStep.
 
 
 
-End EquivStep.
+End EpsilonStep.
 
 
 Lemma actors_subst : forall C σ,
@@ -908,18 +908,17 @@ Proof.
 Qed.
 
 
-Definition network_equiv N N' := forall A P P',
+Definition network_epsilon N N' := forall A P P',
   Actor.Map.MapsTo A P N ->
   Actor.Map.MapsTo A P' N' ->
-  (* domains also need to be equal *)
-  Network.Process.Equiv P P'.
+  (* do domains also need to be equal? *)
+  Network.Process.Epsilon P P'.
 
-Definition network_EquivStep N1 refs1 cfg1 l N2 refs2 cfg2 :=
+Definition network_EpsilonStep N1 refs1 cfg1 l N2 refs2 cfg2 :=
   forall A P1 P2,
   Actor.Map.MapsTo A P1 N1 ->
   Actor.Map.MapsTo A P2 N2 ->
-  EquivStep.label_relation l refs1 cfg1 refs2 cfg2 A P1 P2.
-
+  EpsilonStep.label_relation l refs1 cfg1 refs2 cfg2 A P1 P2.
 
 
 
@@ -929,7 +928,16 @@ Lemma in_dec_elements : forall A X Z (z1 z2 : Z),
   =
   (if SetoidList.InA_dec Actor.V.eq_dec A (Actor.FSet.elements X)
   then z1 else z2).
-Admitted.
+Proof.
+  intros A X Z z1 z2.
+  destruct (Actor.Map.FSetProofs.in_dec A X)
+    as [Hin | Hin];
+    rewrite Actor.Map.FSetProperties.elements_iff in Hin;
+    destruct (SetoidList.InA_dec Actor.V.eq_dec A
+                (Actor.FSet.elements X));
+      try contradiction;
+      auto.
+Qed.
 
 Definition update_on (X : Actor.FSet.t) C' s N :=
   Actor.FSet.fold (fun tgt N' => Actor.Map.add tgt (EPP.Process.epp tgt C' s) N') X N.
@@ -986,7 +994,6 @@ Proof.
 Qed.
 
 
-
 Lemma step_epr_state : forall C T cfg A B C' T' cfg',
   Choreography.step C T cfg
       (Choreography.Label.EPR A B)
@@ -994,7 +1001,15 @@ Lemma step_epr_state : forall C T cfg A B C' T' cfg',
   forall q1 q2 T0 cfg0,
   ChorEnv.epr A B T cfg = (q1, q2, T0, cfg0) ->
   A <> B /\ ChorEnv.Equal T' T0 /\ cfg' = cfg0.
-Admitted.
+Proof.
+  intros ? ? ? ? ? ? ? ? Hstep.
+  dependent induction Hstep;
+    intros ? ? ? ? Hcfg;
+    try (eapply IHHstep; eauto; fail).
+  split; auto.
+  inversion Hcfg; subst; clear Hcfg.
+  split; auto.
+Qed.
 
 Lemma EPP_N_preservation : forall C refs cfg l C' refs' cfg',
   Choreography.step C refs cfg
@@ -1015,7 +1030,7 @@ Proof.
   destruct HD as [[HIn HD] | [Hin HD]]; subst.
   * reflexivity.
   * erewrite HEPP_N; eauto.
-    eapply EquivStep.step_epp_equiv; eauto.
+    eapply EpsilonStep.step_epp_epsilon; eauto.
     destruct (EPP.Label.epp D refs cfg refs' cfg' l) eqn:Hepp;
       auto.
     { exfalso. apply Hin.
@@ -1030,7 +1045,7 @@ Theorem soundness : forall l C C' refs cfg refs' cfg',
     forall N,
       (forall D, Actor.FSet.In D (Choreography.Label.actors l) -> Actor.Map.In D N) ->
       EPP.Network.EPP_N s C N ->
-    exists N', network_EquivStep N refs cfg l N' refs' cfg'
+    exists N', network_EpsilonStep N refs cfg l N' refs' cfg'
               /\ EPP.Network.EPP_N s C'  N'.
 Proof.
   intros ? ? ? ? ? ? ? Hstep.
@@ -1042,7 +1057,7 @@ Proof.
 
   intros D0 P P' HP HP'.
   rewrite update_on_MapsTo in HP'.
-  unfold EquivStep.label_relation.
+  unfold EpsilonStep.label_relation.
   rewrite Proofs.EPP_N_spec in HEPP_N.
 
   destruct l as [A e B | A B | A | | A b tgts ];
@@ -1057,14 +1072,14 @@ Proof.
       - (* D0 = A = B *)
         eexists. split; [ | reflexivity].
         erewrite HEPP_N; eauto.
-        eapply EquivStep.step_epp_equiv; eauto.
+        eapply EpsilonStep.step_epp_epsilon; eauto.
         { simpl. Actor.simplify. }
       - (* D0 = A <> B *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* D0 = B <> A *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* other *)
@@ -1091,11 +1106,11 @@ Proof.
         contradiction.
         
       - (* D0 = A <> B *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* D0 = B <> A *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* other *)
@@ -1115,7 +1130,7 @@ Proof.
       subst.
       Actor.simplify.
       - (* D0 = A *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* other *)
@@ -1149,13 +1164,13 @@ Proof.
       subst.
       Actor.simplify.
       - (* D0 = A *)
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify. }
       - (* D0 <> A *)
         destruct Hin; subst; try contradiction.
         compare_in_next; try contradiction.
-        eapply EquivStep.step_equiv_step; eauto;
+        eapply EpsilonStep.step_epsilon_step; eauto;
           try reflexivity.
         { simpl. Actor.simplify.
           compare_in_next; auto; try contradiction.

@@ -128,22 +128,22 @@ Module Process.
   Qed.
 
 
-  Lemma let_in_unit_equiv_ : forall s P,
-    Network.Process.Equiv
+  Lemma let_in_unit_epsilon_ : forall s P,
+    Network.Process.Epsilon
       (Network.Process.LetIn (Pattern.unit s) (unit s) P) P.
   Proof.
     induction s; intros P; simpl.
-    * apply Process.equiv_of_R. constructor.
-    * apply Process.equiv_of_R. constructor.
+    * apply Process.epsilon_of_R. constructor.
+    * apply Process.epsilon_of_R. constructor.
     * rewrite <- (IHs1 P) at 2.
       rewrite <- (IHs2 P) at 2.
-      apply Process.equiv_of_R. constructor.
+      apply Process.epsilon_of_R. constructor.
   Qed.
 
-  Lemma let_in_unit_equiv : forall p P1 P2 s,
+  Lemma let_in_unit_epsilon : forall p P1 P2 s,
     p = Pattern.unit s ->
-    Network.Process.Equiv P1 (unit s) ->
-    Network.Process.Equiv (Network.Process.LetIn p P1 P2) P2.
+    Network.Process.Epsilon P1 (unit s) ->
+    Network.Process.Epsilon (Network.Process.LetIn p P1 P2) P2.
   Admitted.
 
 End Process.
