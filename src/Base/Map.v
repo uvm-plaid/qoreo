@@ -3405,6 +3405,7 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       * reflect_find - simplifies hypotheses and goals by reflecting to the find function
       * solve - tries to prove goals through reflection to find 
       * partition_concat  - simplifies goals specifically that deal with the intersection of partition and concatenation
+      * compare_in_next - destructs an in_dec call in the goal
 
     vsimpl builds on the following tactics in MapFacts:
       * simpl_Empty       - simplifies Map.Empty goals/hypotheses and substitutes
@@ -3430,6 +3431,13 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
     Ltac vsimpl := Proofs.vsimpl.
     Ltac partition_concat := Proofs.partition_concat.
     Ltac solve := Proofs.solve.
+
+    Ltac compare_in_next :=
+      match goal with
+      | [ |- context[FSetProofs.in_dec ?x ?X] ] =>
+        let Hin := fresh "Hin" in
+        destruct (FSetProofs.in_dec x X) as [Hin | Hin]
+      end.
 
   End Tactics.
 

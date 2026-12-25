@@ -246,7 +246,7 @@ Module Pattern.
       symmetry; auto.
   Qed.
 
-  Fixpoint remove_domain  {X} (p : t) (σ : ChorEnv.t X) : ChorEnv.t X :=
+  Fixpoint remove_domain {X} (p : t) (σ : ChorEnv.t X) : ChorEnv.t X :=
     match p with
     | Loc A p0 => Actor.Map.add A (Var.Map.setminus (Expr.Pattern.vars p0) (ChorEnv.find A σ)) σ
     | Unit => σ
@@ -267,6 +267,52 @@ Module Pattern.
       apply IHp2; auto.
   Qed.
 
+  Lemma find_remove_domain : forall p X G0 D0 τ A (G : ChorEnv.t X),
+    Choreography.Pattern.WellTyped G0 D0 p τ ->
+    Var.Map.Equal
+        (ChorEnv.find A (Choreography.Pattern.remove_domain p G))
+        (Var.Map.setminus (Var.FSet.union (Var.Map.domain (ChorEnv.find A G0)) (Var.Map.domain (ChorEnv.find A D0))) (ChorEnv.find A G)).
+  Proof.
+    induction p as [A0 p0 | | p1 p2];
+        intros ? ? ? ? ? ? HWT;
+        inversion HWT; subst; clear HWT.
+    * simpl.
+        autorewrite with var_db.
+        Actor.Map.Tactics.compare A A0.
+        2:{
+        ChorEnv.specialize_with A.
+        Actor.simplify.
+        assert (Heq' : A0 <> A) by auto.
+        specialize (H1 Heq').
+        specialize (H4 Heq').
+        Var.simplify.
+        rewrite H1. rewrite H4.
+        Var.simplify.
+        }
+        { erewrite Expr.Pattern.WT_pattern_vars; eauto.
+        intros z. Var.simplify.
+        }
+
+    * simpl. ChorEnv.specialize_with A.
+        rewrite H, H0.
+        Var.simplify.
+        
+    * simpl.
+        rename IHp1 into IHp2, p2 into IHp1, p3 into p2.
+        erewrite IHp1; eauto.
+        erewrite IHp2; eauto.
+        ChorEnv.specialize_with A.
+        Var.Map.Tactics.reflect_partition.
+        rewrite Heq, Heq0.
+        Var.simplify.
+        intros z.
+        Var.simplify.
+        repeat match goal with
+        | [ |- context[Var.Map.FSetProofs.in_dec ?x ?X ]] =>
+        destruct (Var.Map.FSetProofs.in_dec x X); auto
+        end;
+        Var.simplify.
+  Qed.
 
   (* The following judgment, Adds Γ Δ p τ Γ' Δ',
     adds the variables in p of type τ to Γ;Δ will result in Γ';Δ'

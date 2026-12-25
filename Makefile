@@ -35,11 +35,8 @@ clean-generated:
 	rm -rf generated
 	rm -f extracted/*.cmi extracted/*.cmo extracted/generate_*
 
-.PHONY: FORCE
-FORCE:
-
 %.vo: CoqMakefile FORCE
-    $(MAKE) -f CoqMakefile $@
+	$(MAKE) -f CoqMakefile $@
 
 $(PYTHON_GENERATION_EXAMPLES): %: \
 	src/Examples/%.vo \

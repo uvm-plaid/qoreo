@@ -25,42 +25,6 @@ Import ChorEnv.Notation.
 Open Scope qoreo_scope.
 
 
-(* TODO: move to Choreography proofs *)
-Lemma actors_subst_eq : forall C σ,
-  Actor.FSet.Equal
-    (Choreography.actors (Choreography.subst σ C))
-    (Choreography.actors C).
-Proof.
-  induction C; intros; simpl; Actor.simplify;
-    try rewrite IHC1;
-    try rewrite IHC2;
-    try reflexivity.
-Qed.
-
-(* TODO: move to Base *)
-Lemma remove_domain_eq : forall p X (σ : ChorEnv.t X) A,
-  Var.Map.Equal
-    (Choreography.Pattern.remove_domain p σ !! A)
-    (Var.Map.setminus (Expr.Pattern.vars (EPP.Pattern.epp A p)) (σ !! A)).
-Proof.
-  intros p.
-  induction p as [B p | | p1 IH1 p2 IH2]; intros ? ? ?.
-    + simpl. autorewrite with var_db.
-      Actor.Map.Proofs.compare A B.
-      { reflexivity. }
-      { simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity. }
-    + simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity.
-    + simpl. rewrite IH1. rewrite IH2.
-      Var.simplify.
-Qed.
-
-Ltac compare_in_next :=
-  match goal with
-  | [ |- context[Actor.Map.FSetProofs.in_dec ?A ?X]] =>
-    let Hin := fresh "Hin" in
-    destruct (Actor.Map.FSetProofs.in_dec A X)
-      as [Hin | Hin]
-  end.
 
 (********************)
 (* Lemmas about EPP *)

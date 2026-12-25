@@ -234,25 +234,95 @@ Qed.
 #[global] Hint Rewrite bind_eqb_equiv : var_db.
 *)
 
-Lemma EPP_subst_neq : forall C A σ,
-    ~ Actor.Map.In A σ ->
-    EPP.Process.epp A (Choreography.subst σ C) = EPP.Process.epp A C.
-(*Proof.
-  induction C as [ | I C];
-    intros ? ? ? ? ? Hneq H.
-  { inversion H; subst; constructor. }
-  inversion H; subst; clear H; simpl;
-    try (
-    autorewrite with var_db;
-    repeat reduce_eq_dec;
-    repeat Var.Map.Tactics.reduce_eq_dec;
-    simpl;
-    constructor; auto; fail).
 
-  apply EPP_disjoint.
-  { Actor.simplify. }
-  destruct (Choreography.Insn.rebound_in B x I) eqn:HI; auto.
-Qed.*) Admitted.
+Lemma actors_subst_eq : forall C σ,
+  Actor.FSet.Equal
+    (Choreography.actors (Choreography.subst σ C))
+    (Choreography.actors C).
+Proof.
+  induction C; intros; simpl; Actor.simplify;
+    try rewrite IHC1;
+    try rewrite IHC2;
+    try reflexivity.
+Qed.
+
+Lemma remove_domain_eq : forall p X (σ : ChorEnv.t X) A,
+  Var.Map.Equal
+    (ChorEnv.find A (Choreography.Pattern.remove_domain p σ))
+    (Var.Map.setminus (Expr.Pattern.vars (EPP.Pattern.epp A p)) (ChorEnv.find A σ)).
+Proof.
+  intros p.
+  induction p as [B p | | p1 IH1 p2 IH2]; intros ? ? ?.
+    + simpl. autorewrite with var_db.
+      Actor.Map.Proofs.compare A B.
+      { reflexivity. }
+      { simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity. }
+    + simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity.
+    + simpl. rewrite IH1. rewrite IH2.
+      Var.simplify.
+Qed.
+
+
+Lemma EPP_subst_neq : forall C A σ s,
+    Var.Map.Empty (ChorEnv.find A σ) ->
+    Process.Equal
+      (EPP.Process.epp A (Choreography.subst σ C) s)
+      (EPP.Process.epp A C s).
+Proof.
+  induction C; intros D0 σ s Hin;
+    simpl; try reflexivity.
+  * Actor.Map.Tactics.compare_in_next.
+    + rewrite actors_subst_eq in Hin0.
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+      f_equiv; auto.
+      { apply IHC1; auto. }
+      {
+        apply IHC2; auto.
+        rewrite remove_domain_eq.
+        Var.simplify.
+        rewrite Hin.
+        Var.solve.
+      }
+
+    + rewrite actors_subst_eq in Hin0.
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+      apply IHC2; auto.
+      rewrite remove_domain_eq.
+      Var.simplify.
+      rewrite Hin.
+      Var.solve.
+
+  * Actor.simplify; auto.
+    rewrite Expr.Substitution.expr_subst_Empty; auto.
+    reflexivity.
+
+  * destruct s; try reflexivity.
+    rewrite IHC1; auto.
+    rewrite IHC2; auto.
+    reflexivity.
+  * Actor.simplify;
+    rewrite Expr.Substitution.expr_subst_Empty; auto;
+    reflexivity.
+  * Actor.simplify.
+    { repeat rewrite actors_subst_eq.
+      f_equiv.
+      { apply Expr.Substitution.expr_subst_Empty; auto. }
+      { apply IHC1; auto. }
+      { apply IHC2; auto. }
+    }
+    Actor.Map.Tactics.compare_in_next;
+      repeat rewrite actors_subst_eq in Hin0;
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+    {
+      rewrite IHC1; auto.
+      rewrite IHC2; auto.
+      reflexivity.
+    }
+    { reflexivity. }
+Qed.
 
 (*
 Lemma EPP_subst_neq_bwd : forall C A P B x v,
@@ -572,6 +642,8 @@ Ltac EPP_N_cons :=
   end.
   *)
 
+
+(*
 Lemma EPP_N_subst_neq : forall A σ C N s,
   ~ Actor.Map.In A N ->
   EPP_N s (Choreography.subst σ C) N
@@ -588,9 +660,11 @@ Proof.
     inversion 1; subst.
     apply H. exists PD; auto.
   }
+  set (Heq := EPP_subst_neq C D σ s).
   rewrite EPP_subst_neq; auto.
   reflexivity.
 Admitted. (*?*)
+*)
 
 Lemma chor_epr_eq : forall T2 T1 T1' A B cfg cfg' q1 q2,
   ChorEnv.epr A B T1 cfg = (q1, q2, T1', cfg') ->
