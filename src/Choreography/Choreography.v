@@ -246,7 +246,7 @@ Module Pattern.
       symmetry; auto.
   Qed.
 
-  Fixpoint remove_domain  {X} (p : t) (σ : ChorEnv.t X) : ChorEnv.t X :=
+  Fixpoint remove_domain {X} (p : t) (σ : ChorEnv.t X) : ChorEnv.t X :=
     match p with
     | Loc A p0 => Actor.Map.add A (Var.Map.setminus (Expr.Pattern.vars p0) (ChorEnv.find A σ)) σ
     | Unit => σ
@@ -255,13 +255,65 @@ Module Pattern.
 
 
   #[global] Instance remove_domain_Proper : forall X, Proper (eq ==> ChorEnv.Equal ==> ChorEnv.Equal) (@remove_domain X).
-  Admitted.
+  Proof.
+    intros X ? p ?; subst.
+    induction p as [A p0 | | p1 ? p2];
+      intros σ1 σ2 Hσ;
+      simpl.
+    * rewrite Hσ. reflexivity.
+    * auto.
+    * specialize (IHp1 (remove_domain p2 σ1) (remove_domain p2 σ2)).
+      apply IHp1.
+      apply IHp2; auto.
+  Qed.
 
-  #[global] Instance ChorEnv_concat_Proper : forall X,
-    Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> ChorEnv.Equal)
-      (@ChorEnv.concat X).
-  Admitted.
-  
+  Lemma find_remove_domain : forall p X G0 D0 τ A (G : ChorEnv.t X),
+    Choreography.Pattern.WellTyped G0 D0 p τ ->
+    Var.Map.Equal
+        (ChorEnv.find A (Choreography.Pattern.remove_domain p G))
+        (Var.Map.setminus (Var.FSet.union (Var.Map.domain (ChorEnv.find A G0)) (Var.Map.domain (ChorEnv.find A D0))) (ChorEnv.find A G)).
+  Proof.
+    induction p as [A0 p0 | | p1 p2];
+        intros ? ? ? ? ? ? HWT;
+        inversion HWT; subst; clear HWT.
+    * simpl.
+        autorewrite with var_db.
+        Actor.Map.Tactics.compare A A0.
+        2:{
+        ChorEnv.specialize_with A.
+        Actor.simplify.
+        assert (Heq' : A0 <> A) by auto.
+        specialize (H1 Heq').
+        specialize (H4 Heq').
+        Var.simplify.
+        rewrite H1. rewrite H4.
+        Var.simplify.
+        }
+        { erewrite Expr.Pattern.WT_pattern_vars; eauto.
+        intros z. Var.simplify.
+        }
+
+    * simpl. ChorEnv.specialize_with A.
+        rewrite H, H0.
+        Var.simplify.
+        
+    * simpl.
+        rename IHp1 into IHp2, p2 into IHp1, p3 into p2.
+        erewrite IHp1; eauto.
+        erewrite IHp2; eauto.
+        ChorEnv.specialize_with A.
+        Var.Map.Tactics.reflect_partition.
+        rewrite Heq, Heq0.
+        Var.simplify.
+        intros z.
+        Var.simplify.
+        repeat match goal with
+        | [ |- context[Var.Map.FSetProofs.in_dec ?x ?X ]] =>
+        destruct (Var.Map.FSetProofs.in_dec x X); auto
+        end;
+        Var.simplify.
+  Qed.
+
   (* The following judgment, Adds Γ Δ p τ Γ' Δ',
     adds the variables in p of type τ to Γ;Δ will result in Γ';Δ'
   *)
@@ -349,6 +401,25 @@ Module Choreography.
            (subst σ C1)
            (subst σ C2)
       end.
+
+
+    #[global] Instance substProper :
+      Proper (ChorEnv.Equal ==> eq ==> eq) Choreography.Choreography.subst.
+    Proof.
+      intros s1 s2 Hs ? C ?; subst.
+      revert s1 s2 Hs.
+      induction C; intros ? ? Hs; simpl; auto.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+        rewrite Hs. reflexivity.
+      * rewrite Hs. reflexivity.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+      * rewrite Hs. reflexivity.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+        rewrite Hs. reflexivity.
+    Qed.
 
 
     Fixpoint substitution_of_pattern (p : Pattern.t) (V : t) : ChorEnv.t Expr.t :=
@@ -481,6 +552,7 @@ Import Choreography.
       C' = (Pair (Loc A (Expr.QRef q1)) (Loc B (Expr.QRef q2))) ->
       ChorEnv.epr A B T cfg = (q1, q2, T0, cfg') ->
       ChorEnv.Equal T' T0 ->
+      A <> B ->
 
       step (EPR A B) T cfg
            (Label.EPR A B) 
@@ -533,8 +605,10 @@ Proof.
       rewrite Hcfg.
       reflexivity.
     }
-    rewrite <- Heq.
-    auto.
+    { rewrite <- Heq.
+      auto.
+    }
+    { auto. }
 Qed.
 
 
@@ -606,6 +680,7 @@ Inductive WellTyped :
 
     ChorEnv.Empty D ->
     ChorEnv.Empty T ->
+    A <> B ->
 
     WellTyped G D T (Choreography.EPR A B) (Typ.Tensor (Typ.Local A Expr.Typ.QUBIT) (Typ.Local B Expr.Typ.QUBIT))
 

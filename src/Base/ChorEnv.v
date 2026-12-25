@@ -52,6 +52,147 @@ From Qoreo.Base Require Var Actor Config.
           Actor.Map.add A (Var.Map.concat (CE1!!A) (CE2!!A)) acc)
         dom ChorEnv.empty.
 
+    Lemma find_concat_env : forall X A (G1 G2 : ChorEnv.t X),
+      Var.Map.Equal
+        (ChorEnv.find A (ChorEnv.concat G1 G2))
+        (Var.Map.concat (ChorEnv.find A G1) (ChorEnv.find A G2)).
+    Proof.
+      intros X A G1 G2.
+      unfold Var.Map.Equal.
+      intro x.
+      unfold ChorEnv.concat.
+      unfold ChorEnv.find at 1.
+      rewrite Actor.FSet.fold_1.
+      set (dom := Actor.FSet.union
+        (Actor.Map.domain G1) (Actor.Map.domain G2)).
+      set (v := Var.Map.concat (G1 !! A) (G2 !! A)).
+      set (g := fun acc (B : Actor.FSet.elt) =>
+        Actor.Map.add B
+          (Var.Map.concat (G1 !! B) (G2 !! B)) acc).
+      assert (Hpres : forall ls (m : Actor.Map.t (Var.Map.t X)),
+        Actor.Map.find A m = Some v ->
+        Actor.Map.find A (List.fold_left g ls m) = Some v).
+      {
+        intros ls; induction ls as [|B ls IH]; intros m Hm; simpl; auto.
+        apply IH.
+        unfold g.
+        rewrite Actor.Map.Properties.F.add_o.
+        destruct (Actor.Map.E.eq_dec B A) as [Heq | Hneq].
+        - subst B. reflexivity.
+        - exact Hm.
+      }
+      assert (Hfold_in : forall ls (m : Actor.Map.t (Var.Map.t X)),
+        SetoidList.InA eq A ls ->
+        Actor.Map.find A (List.fold_left g ls m) = Some v).
+      {
+        intros ls; induction ls as [|B ls IH]; intros m Hin.
+        - inversion Hin.
+        - apply SetoidList.InA_cons in Hin.
+          destruct Hin as [Heq | HinTail].
+          + subst B.
+            assert (Hstart : Actor.Map.find A (g m A) = Some v).
+            {
+              unfold g.
+              rewrite Actor.Map.Properties.F.add_eq_o by reflexivity.
+              reflexivity.
+            }
+            exact (Hpres ls (g m A) Hstart).
+          + apply IH. exact HinTail.
+      }
+      assert (Hfold_nin : forall ls (m : Actor.Map.t (Var.Map.t X)),
+        ~ SetoidList.InA eq A ls ->
+        Actor.Map.find A (List.fold_left g ls m) =
+        Actor.Map.find A m).
+      {
+        intros ls; induction ls as [|B ls IH]; intros m Hnin.
+        - reflexivity.
+        - simpl.
+          rewrite (IH (g m B)).
+          + unfold g.
+            rewrite Actor.Map.Properties.F.add_neq_o.
+            * reflexivity.
+            * intro Heq. apply Hnin. subst B.
+              constructor; reflexivity.
+          + intro Hin. apply Hnin.
+            now apply SetoidList.InA_cons_tl.
+      }
+      destruct (Actor.Map.FSetProofs.in_dec A dom) as [Hin | Hnot].
+      - assert (HinList : SetoidList.InA eq A
+          (Actor.FSet.elements dom)).
+        {
+          apply (proj1 (Actor.Map.FSetProperties.elements_iff dom A)).
+          exact Hin.
+        }
+        unfold ChorEnv.empty.
+        rewrite (Hfold_in (Actor.FSet.elements dom)
+          (Actor.Map.empty _) HinList).
+        reflexivity.
+      - assert (Hnot1 : ~ Actor.Map.M.In A G1).
+        {
+          intro Hin1. apply Hnot.
+          apply (proj2 (Actor.Map.FSetProperties.union_iff
+            (Actor.Map.domain G1) (Actor.Map.domain G2) A)).
+          left.
+          apply (proj2
+            (Actor.Map.Proofs.domain_In (Var.Map.t X) A G1)).
+          exact Hin1.
+        }
+        assert (Hnot2 : ~ Actor.Map.M.In A G2).
+        {
+          intro Hin2. apply Hnot.
+          apply (proj2 (Actor.Map.FSetProperties.union_iff
+            (Actor.Map.domain G1) (Actor.Map.domain G2) A)).
+          right.
+          apply (proj2
+            (Actor.Map.Proofs.domain_In (Var.Map.t X) A G2)).
+          exact Hin2.
+        }
+        assert (Hfind1 : Actor.Map.find A G1 = None).
+        {
+          destruct (Actor.Map.find A G1) as [D |] eqn:Hfind; auto.
+          exfalso. apply Hnot1. exists D.
+          apply Actor.Map.M.find_2. exact Hfind.
+        }
+        assert (Hfind2 : Actor.Map.find A G2 = None).
+        {
+          destruct (Actor.Map.find A G2) as [D |] eqn:Hfind; auto.
+          exfalso. apply Hnot2. exists D.
+          apply Actor.Map.M.find_2. exact Hfind.
+        }
+        assert (HnotList : ~ SetoidList.InA eq A
+          (Actor.FSet.elements dom)).
+        {
+          intro HinList. apply Hnot.
+          apply (proj2 (Actor.Map.FSetProperties.elements_iff dom A)).
+          exact HinList.
+        }
+        unfold ChorEnv.empty.
+        rewrite (Hfold_nin (Actor.FSet.elements dom)
+          (Actor.Map.empty _) HnotList).
+        rewrite Actor.Map.Properties.F.empty_o.
+        unfold v, ChorEnv.find.
+        rewrite Hfind1, Hfind2.
+        rewrite (Var.Map.Reflection.reflect_map_concat_empty
+          (A := X) (Var.Map.empty X)).
+        reflexivity.
+    Qed.
+
+    #[global] Instance concat_Proper : forall X,
+      Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> ChorEnv.Equal)
+        (@ChorEnv.concat X).
+    Proof.
+      intros X m1 m2 Hm n1 n2 Hn.
+      unfold ChorEnv.Equal in *.
+      intros A.
+      rewrite (ChorEnv.find_concat_env X A m1 n1).
+      rewrite (ChorEnv.find_concat_env X A m2 n2).
+      apply Var.Map.Proofs.concatProper.
+      - apply Hm.
+      - apply Hn.
+    Qed.
+
+    #[global] Hint Rewrite find_concat_env : var_db.
+
     Definition disjoint {T} (CE1 CE2 : t T) : bool :=
       Actor.FSet.for_all
         (fun A =>
@@ -66,7 +207,9 @@ From Qoreo.Base Require Var Actor Config.
       forall A, Var.Map.Partition (ChorEnv.find A M1) (ChorEnv.find A M2) (ChorEnv.find A M3).
     Import List.ListNotations.
     Inductive PartitionList {α} : ChorEnv.t α -> list (ChorEnv.t α) -> Prop :=
-    | PartitionEq : forall M, PartitionList M [M]
+    | PartitionEq : forall M1 M2,
+      Equal M1 M2 ->
+      PartitionList M1 [M2]
     | PartitionCons : forall M M1 M2 ls,
       Partition M M1 M2 ->
       PartitionList M2 ls ->
@@ -224,18 +367,141 @@ From Qoreo.Base Require Var Actor Config.
 
   #[global] Instance EmptyExceptProper : forall A,
     Proper (Actor.FSet.Equal ==> Equal ==> iff) (@EmptyExcept A).
-  Admitted.
+  Proof.
+    intros X As1 As2 HAs G1 G2 HG.
+    unfold EmptyExcept.
+    split.
+    - intros H A Hnot.
+      assert (Hnot1 : ~ Actor.FSet.In A As1).
+      { intro Hin. apply Hnot. apply (proj1 (HAs A)). exact Hin. }
+      specialize (H A Hnot1).
+      unfold Var.Map.Empty, Var.Map.Raw.Empty in *.
+      intros x e Hmap.
+      apply (H x e).
+      apply (proj2 (Var.Map.Properties.F.find_mapsto_iff
+        (G1 !! A) x e)).
+      rewrite (HG A x).
+      apply (proj1 (Var.Map.Properties.F.find_mapsto_iff
+        (G2 !! A) x e)).
+      exact Hmap.
+    - intros H A Hnot.
+      assert (Hnot2 : ~ Actor.FSet.In A As2).
+      { intro Hin. apply Hnot. apply (proj2 (HAs A)). exact Hin. }
+      specialize (H A Hnot2).
+      unfold Var.Map.Empty, Var.Map.Raw.Empty in *.
+      intros x e Hmap.
+      apply (H x e).
+      apply (proj2 (Var.Map.Properties.F.find_mapsto_iff
+        (G2 !! A) x e)).
+      rewrite <- (HG A x).
+      apply (proj1 (Var.Map.Properties.F.find_mapsto_iff
+        (G1 !! A) x e)).
+      exact Hmap.
+  Qed.
 
   (* Partition *)
   
 
   #[global] Instance PartitionProper : forall A,
       Proper (Equal ==> Equal ==> Equal ==> iff) (@Partition A).
-  Admitted.
+  Proof.
+    intros X M1 M1' HM1 M2 M2' HM2 M3 M3' HM3.
+    unfold Proper, respectful, flip in *.
+    unfold Partition, Var.Map.Partition,
+      Var.Map.Properties.Partition in *.
+    unfold Equal in HM1, HM2, HM3.
+    split.
+    - intros H A. specialize (H A).
+      destruct H as [Hdis Hmaps].
+      split.
+      + unfold Var.Map.Properties.Disjoint in *.
+        intros k [H2 H3].
+        apply (Hdis k). split.
+        * apply (proj2
+            (Var.Map.Properties.F.in_find_iff (M2 !! A) k)).
+          rewrite (HM2 A k).
+          apply (proj1
+            (Var.Map.Properties.F.in_find_iff (M2' !! A) k)).
+          exact H2.
+        * apply (proj2
+            (Var.Map.Properties.F.in_find_iff (M3 !! A) k)).
+          rewrite (HM3 A k).
+          apply (proj1
+            (Var.Map.Properties.F.in_find_iff (M3' !! A) k)).
+          exact H3.
+      + intros k e.
+        rewrite !Var.Map.Properties.F.find_mapsto_iff in *.
+        pose proof (Hmaps k e) as Hmaps_ke.
+        rewrite !Var.Map.Properties.F.find_mapsto_iff in Hmaps_ke.
+        rewrite <- (HM1 A k), <- (HM2 A k), <- (HM3 A k).
+        exact Hmaps_ke.
+    - intros H A. specialize (H A).
+      destruct H as [Hdis Hmaps].
+      split.
+      + unfold Var.Map.Properties.Disjoint in *.
+        intros k [H2 H3].
+        apply (Hdis k). split.
+        * apply (proj2
+            (Var.Map.Properties.F.in_find_iff (M2' !! A) k)).
+          rewrite <- (HM2 A k).
+          apply (proj1
+            (Var.Map.Properties.F.in_find_iff (M2 !! A) k)).
+          exact H2.
+        * apply (proj2
+            (Var.Map.Properties.F.in_find_iff (M3' !! A) k)).
+          rewrite <- (HM3 A k).
+          apply (proj1
+            (Var.Map.Properties.F.in_find_iff (M3 !! A) k)).
+          exact H3.
+      + intros k e.
+        pose proof (Hmaps k e) as Hmaps_ke.
+        rewrite !Var.Map.Properties.F.find_mapsto_iff in Hmaps_ke.
+        rewrite !Var.Map.Properties.F.find_mapsto_iff.
+        rewrite (HM1 A k), (HM2 A k), (HM3 A k).
+        exact Hmaps_ke.
+  Qed.
+
+  Lemma PartitionList_proper : forall A (M1 : ChorEnv.t A) l1,
+    PartitionList M1 l1 ->
+    forall M2 l2,
+      Equal M1 M2 ->
+      SetoidList.eqlistA Equal l1 l2 ->
+      PartitionList M2 l2.
+  Proof.
+    intros A M1 l1 H.
+    induction H; intros M' l' HM Hl.
+    - inversion Hl; subst; clear Hl.
+      inversion H4; subst; clear H4.
+      apply PartitionEq.
+      unfold Equal in *.
+      intros B x.
+      rewrite <- (HM B x).
+      rewrite (H B x).
+      exact (H2 B x).
+    - inversion Hl; subst; clear Hl.
+      assert (Hrefl : Equal M2 M2).
+      { intros B x; reflexivity. }
+      apply PartitionCons with (M2 := M2).
+      + apply (proj1
+          (PartitionProper A M M' HM M1 x' H3 M2 M2 Hrefl)).
+        exact H.
+      + eapply IHPartitionList; [exact Hrefl | exact H5].
+  Qed.
 
   #[global] Instance PartitionListProper : forall A,
       Proper (@Equal A ==> SetoidList.eqlistA Equal ==> iff) (@PartitionList A).
-  Admitted.
+  Proof.
+    intros A M1 M2 HM l1 l2 Hl.
+    split; intros H.
+    - eapply (PartitionList_proper A M1 l1 H M2 l2); eauto.
+    - eapply (PartitionList_proper A M2 l2 H M1 l1).
+      + unfold Equal in *.
+        intros B x; symmetry; apply HM.
+      + clear H.
+        induction Hl; constructor.
+        * intros B y; symmetry; apply H.
+        * exact IHHl.
+  Qed.
 
     (** Properties of ChorEnv.add *)
       

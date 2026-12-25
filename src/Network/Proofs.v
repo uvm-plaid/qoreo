@@ -15,7 +15,7 @@ Require Import Stdlib.Program.Equality.
 From Qoreo.Base Require Var Config ChorEnv.
 From Qoreo.Expr Require Expr.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Import Network.
+From Qoreo.Network Require Import Network EPP.
 From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Label := Choreography.Label.
@@ -27,9 +27,10 @@ Open Scope list_scope.
 Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
 
+Import Network.EPP.Network.
 (*
 Lemma EPP_correct : forall A C P,
-    EPP A C P <-> epp A C = Some P.
+    EPP A C P <-> EPP.Process.epp A C = Some P.
 Proof.
     intros.
     split.
@@ -41,29 +42,29 @@ Proof.
       destruct I; simpl in *;
         Actor.simplify.
     * revert A P.
-      induction C as [ | I C]; intros A P Hepp.
+      induction C as [ | I C]; intros A P HEPP.Process.epp.
       { 
         simpl in *.
-        inversion Hepp; subst; clear Hepp.
+        inversion HEPP.Process.epp; subst; clear HEPP.Process.epp.
         constructor.
       }
-      simpl in Hepp.
-      destruct (epp A C) eqn:IH.
+      simpl in HEPP.Process.epp.
+      destruct (EPP.Process.epp A C) eqn:IH.
       2:{
-        destruct I; Actor.simplify; try rewrite IH in Hepp.
+        destruct I; Actor.simplify; try rewrite IH in HEPP.Process.epp.
       }
       destruct I
         as [B1 e B2 x | B1 x1 B2 x2 | B x e | B x e | B x1 x2 e];
         Actor.simplify;
-        inversion Hepp; subst; clear Hepp;
+        inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
           constructor; auto;
         simpl; Actor.simplify.
 Qed.*) 
 
 (*
-Lemma eppI_disjoint : forall D I,
+Lemma EPP.Process.eppI_disjoint : forall D I,
   ~ Actor.FSet.In D (Choreography.Insn.actors I) ->
-  eppI D I = [].
+  EPP.Process.eppI D I = [].
 Proof.
   intros D I Hin; destruct I; auto; simpl in *; Actor.simplify.
 Qed.
@@ -77,20 +78,20 @@ Fixpoint prepend (ls : list Network.Insn.t) (P : Process.t) : Process.t :=
 Lemma EPP_cons : forall A I C PA,
   Choreography.Insn.WellFormed I ->
   EPP A (Choreography.Do I C) PA <->
-  exists PA', PA = prepend (eppI A I) PA' /\ EPP A C PA'.
+  exists PA', PA = prepend (EPP.Process.eppI A I) PA' /\ EPP A C PA'.
 Proof.
   intros A I C PA HI. split.
   * intros  HEPPA.
     inversion HEPPA; subst; clear HEPPA;
     simpl; Actor.simplify; simpl;
     try (eexists; split; eauto; fail).
-    rewrite eppI_disjoint; auto. simpl.
+    rewrite EPP.Process.eppI_disjoint; auto. simpl.
     eexists. split; eauto.
   * intros [PA' [? HEPPA]]; subst.
     destruct (Actor.Map.FSetProofs.in_dec A (Choreography.Insn.actors I))
       as [Hin | Hin].
     2:{
-      rewrite eppI_disjoint; auto.
+      rewrite EPP.Process.eppI_disjoint; auto.
       simpl.
       apply EPP_disjoint; auto.
     }
@@ -103,14 +104,14 @@ Qed.
 *)
 
 
-Lemma EPP_N_eq : forall N1 N2 C,
+Lemma EPP_N_eq : forall N1 N2 C s,
   Actor.Map.Equal N1 N2 ->
-  EPP_N C N1 ->
-  EPP_N C N2.
+  EPP_N s C N1 ->
+  EPP_N s C N2.
 Proof.
-  intros N1 N2 C Heq H1. revert N2 Heq.
+  intros N1 N2 C s Heq H1. revert N2 Heq.
   induction H1; intros N2 Heq.
-  * apply EPP_N_empty.
+  * apply EPP.Network.EPP_N_empty.
     rewrite <- Heq; auto.
   * rewrite Heq in *.
     eapply EPP_N_add; eauto.
@@ -119,19 +120,20 @@ Proof.
 Qed.
 
 Global Instance EPP_N_Proper :
-  Proper (eq ==> Actor.Map.Equal ==> iff) EPP_N.
+  Proper (eq ==> eq ==> Actor.Map.Equal ==> iff) EPP_N.
 Proof.
-  intros ? C ? N1 N2 HN; subst.
+  intros ? ? ? ? C ? N1 N2 HN; subst.
   split; intros;
     eapply EPP_N_eq; eauto.
   symmetry; auto.
 Qed.
 
-Lemma EPP_N_spec : forall C N,
-  EPP_N C N <->
-  forall D PD, Actor.Map.MapsTo D PD N -> epp D C = PD.
+Lemma EPP_N_spec : forall C N s,
+  EPP_N s C N <->
+  forall D PD, Actor.Map.MapsTo D PD N ->
+    Process.Epsilon PD (EPP.Process.epp D C s).
 Proof.
-  intros C N.
+  intros C N s.
   split; intros H.
   * induction H.
     { intros D PD Hmapsto.
@@ -154,7 +156,7 @@ Proof.
     { apply EPP_N_empty; auto. }
     rename x into A, e into PA.
     Actor.simplify.
-    apply (EPP_N_add C A PA).
+    apply (EPP_N_add s C A PA).
     { Actor.simplify. }
     { apply H. Actor.simplify. }
 
@@ -232,25 +234,95 @@ Qed.
 #[global] Hint Rewrite bind_eqb_equiv : var_db.
 *)
 
-Lemma EPP_subst_neq : forall C A B x v,
-    A <> B ->
-    epp A (Choreography.subst B x v C) = epp A C.
-(*Proof.
-  induction C as [ | I C];
-    intros ? ? ? ? ? Hneq H.
-  { inversion H; subst; constructor. }
-  inversion H; subst; clear H; simpl;
-    try (
-    autorewrite with var_db;
-    repeat reduce_eq_dec;
-    repeat Var.Map.Tactics.reduce_eq_dec;
-    simpl;
-    constructor; auto; fail).
 
-  apply EPP_disjoint.
-  { Actor.simplify. }
-  destruct (Choreography.Insn.rebound_in B x I) eqn:HI; auto.
-Qed.*) Admitted.
+Lemma actors_subst_eq : forall C σ,
+  Actor.FSet.Equal
+    (Choreography.actors (Choreography.subst σ C))
+    (Choreography.actors C).
+Proof.
+  induction C; intros; simpl; Actor.simplify;
+    try rewrite IHC1;
+    try rewrite IHC2;
+    try reflexivity.
+Qed.
+
+Lemma remove_domain_eq : forall p X (σ : ChorEnv.t X) A,
+  Var.Map.Equal
+    (ChorEnv.find A (Choreography.Pattern.remove_domain p σ))
+    (Var.Map.setminus (Expr.Pattern.vars (EPP.Pattern.epp A p)) (ChorEnv.find A σ)).
+Proof.
+  intros p.
+  induction p as [B p | | p1 IH1 p2 IH2]; intros ? ? ?.
+    + simpl. autorewrite with var_db.
+      Actor.Map.Proofs.compare A B.
+      { reflexivity. }
+      { simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity. }
+    + simpl. rewrite Var.Map.FSetProofs.setminus_empty. reflexivity.
+    + simpl. rewrite IH1. rewrite IH2.
+      Var.simplify.
+Qed.
+
+
+Lemma EPP_subst_neq : forall C A σ s,
+    Var.Map.Empty (ChorEnv.find A σ) ->
+    Process.Equal
+      (EPP.Process.epp A (Choreography.subst σ C) s)
+      (EPP.Process.epp A C s).
+Proof.
+  induction C; intros D0 σ s Hin;
+    simpl; try reflexivity.
+  * Actor.Map.Tactics.compare_in_next.
+    + rewrite actors_subst_eq in Hin0.
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+      f_equiv; auto.
+      { apply IHC1; auto. }
+      {
+        apply IHC2; auto.
+        rewrite remove_domain_eq.
+        Var.simplify.
+        rewrite Hin.
+        Var.solve.
+      }
+
+    + rewrite actors_subst_eq in Hin0.
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+      apply IHC2; auto.
+      rewrite remove_domain_eq.
+      Var.simplify.
+      rewrite Hin.
+      Var.solve.
+
+  * Actor.simplify; auto.
+    rewrite Expr.Substitution.expr_subst_Empty; auto.
+    reflexivity.
+
+  * destruct s; try reflexivity.
+    rewrite IHC1; auto.
+    rewrite IHC2; auto.
+    reflexivity.
+  * Actor.simplify;
+    rewrite Expr.Substitution.expr_subst_Empty; auto;
+    reflexivity.
+  * Actor.simplify.
+    { repeat rewrite actors_subst_eq.
+      f_equiv.
+      { apply Expr.Substitution.expr_subst_Empty; auto. }
+      { apply IHC1; auto. }
+      { apply IHC2; auto. }
+    }
+    Actor.Map.Tactics.compare_in_next;
+      repeat rewrite actors_subst_eq in Hin0;
+      Actor.Map.Tactics.compare_in_next;
+        try contradiction.
+    {
+      rewrite IHC1; auto.
+      rewrite IHC2; auto.
+      reflexivity.
+    }
+    { reflexivity. }
+Qed.
 
 (*
 Lemma EPP_subst_neq_bwd : forall C A P B x v,
@@ -261,7 +333,7 @@ Lemma EPP_subst_neq_bwd : forall C A P B x v,
   intros C A P B x v Hneq.
   revert P.
   induction C as [ | I C]; 
-    intros P Hepp; simpl; auto.
+    intros P HEPP.Process.epp; simpl; auto.
   assert (Hdec : Actor.FSet.In A (Choreography.Insn.actors I) 
         \/ ~ Actor.FSet.In A (Choreography.Insn.actors I)).
   {
@@ -271,7 +343,7 @@ Lemma EPP_subst_neq_bwd : forall C A P B x v,
   2:{
     apply EPP_disjoint; auto.
     simpl in *.
-    apply EPP_disjoint_inversion in Hepp.
+    apply EPP_disjoint_inversion in HEPP.Process.epp.
     destruct (Choreography.Insn.rebound_in B x I) eqn:HB; auto.
     rewrite Choreography.Insn.actors_subst; auto.
   }
@@ -282,44 +354,44 @@ Lemma EPP_subst_neq_bwd : forall C A P B x v,
   * simpl in Hin. autorewrite with actor_db in Hin.
     destruct Hin; subst.
     + (* A = A0 *)
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
       Var.simplify; simpl in *; Actor.simplify.
     + (* A = B0 *)
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       Var.simplify; simpl in *; Actor.simplify;
       constructor; auto.
-  * autorewrite with var_db in Hepp; simpl in Hepp.
+  * autorewrite with var_db in HEPP.Process.epp; simpl in HEPP.Process.epp.
     autorewrite with actor_db in Hin.
     destruct Hin; subst.
     + (* A = A0 *)
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
       Var.simplify.
     + (* A = B0 *)
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
       Var.simplify.
 
-  * autorewrite with var_db in Hepp; simpl in *.
+  * autorewrite with var_db in HEPP.Process.epp; simpl in *.
     autorewrite with actor_db in Hin. subst.
   
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
-  * autorewrite with var_db in Hepp; simpl in *.
+  * autorewrite with var_db in HEPP.Process.epp; simpl in *.
     autorewrite with actor_db in Hin. subst.
   
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
-  * autorewrite with var_db in Hepp; simpl in *.
+  * autorewrite with var_db in HEPP.Process.epp; simpl in *.
     autorewrite with actor_db in Hin. subst.
   
-      inversion Hepp; subst; clear Hepp;
+      inversion HEPP.Process.epp; subst; clear HEPP.Process.epp;
       simpl in *; Actor.simplify;
       constructor; auto.
 Qed. *) Admitted.
@@ -570,11 +642,13 @@ Ltac EPP_N_cons :=
   end.
   *)
 
-Lemma EPP_N_subst_neq : forall A x e C N,
+
+(*
+Lemma EPP_N_subst_neq : forall A σ C N s,
   ~ Actor.Map.In A N ->
-  EPP_N (Choreography.subst A x e C) N
+  EPP_N s (Choreography.subst σ C) N
   <->
-  EPP_N C N.
+  EPP_N s C N.
 Proof.
   intros.
   repeat rewrite EPP_N_spec.
@@ -586,9 +660,11 @@ Proof.
     inversion 1; subst.
     apply H. exists PD; auto.
   }
+  set (Heq := EPP_subst_neq C D σ s).
   rewrite EPP_subst_neq; auto.
   reflexivity.
-Qed.
+Admitted. (*?*)
+*)
 
 Lemma chor_epr_eq : forall T2 T1 T1' A B cfg cfg' q1 q2,
   ChorEnv.epr A B T1 cfg = (q1, q2, T1', cfg') ->
@@ -650,21 +726,21 @@ Proof.
   * eapply chor_step_Proper'; eauto. symmetry; auto. symmetry; auto.
 Qed.
 
-Lemma EPP_N_weakening : forall C N N',
+Lemma EPP_N_weakening : forall s C N N',
   (forall A PA, Actor.Map.MapsTo A PA N' -> Actor.Map.MapsTo A PA N) ->
-  EPP_N C N ->
-  EPP_N C N'.
+  EPP_N s C N ->
+  EPP_N s C N'.
 Proof.
-  intros C N N' Hsub HN.
+  intros s C N N' Hsub HN.
   rewrite EPP_N_spec in *.
   intros D PD HD.
   apply HN.
   auto.
 Qed.
 
-Lemma EPP_N_remove : forall C A N,
-  EPP_N C N -> 
-  EPP_N C (Actor.Map.remove A N).
+Lemma EPP_N_remove : forall C A N s,
+  EPP_N s C N -> 
+  EPP_N s C (Actor.Map.remove A N).
 Proof.
   intros.
   rewrite EPP_N_spec in *.
@@ -1171,7 +1247,7 @@ Lemma completeness_local : forall PA (refs : Var.Map.t nat) cfg PA' refs' cfg',
         rewrite fold_uncons_mapsto_neq; auto.
       }
       { (* D in I but not equal to A *)
-        assert (HD' : exists PD', PD = eppI D I ++ PD' /\ EPP D C PD').
+        assert (HD' : exists PD', PD = EPP.Process.eppI D I ++ PD' /\ EPP D C PD').
         {
           rewrite EPP_N_spec in HEPP_N.
           rewrite <- EPP_cons; auto.
@@ -1425,7 +1501,7 @@ Lemma completeness_send : forall C N refs cfg A v B N' refs' cfg',
       apply IHEPP_N. Actor.simplify.
       right. split; auto.
       right. split; auto.
-      assert (HI : exists I', eppI D I = [I']).
+      assert (HI : exists I', EPP.Process.eppI D I = [I']).
       (* could make this a lemma *)
       { destruct I;
           simpl in *; autorewrite with actor_db in *;
@@ -1464,8 +1540,8 @@ Lemma EPP_disjoint_iff : forall A I C P,
   ~ Actor.FSet.In A (Choreography.Insn.actors I) ->
   EPP A (Choreography.Do I C) P <-> EPP A C P.
 Proof.
-  intros. split; intros Hepp.
-  { apply EPP_disjoint_inversion in Hepp; auto. }
+  intros. split; intros HEPP.Process.epp.
+  { apply EPP_disjoint_inversion in HEPP.Process.epp; auto. }
   { apply EPP_disjoint; auto. }
 Qed.
 
@@ -1817,23 +1893,10 @@ Qed.*) Admitted.
 
 Hint Rewrite Actor.Map.FSetProofs.find_setminus : actor_db.
 
-Lemma remove_singleton : forall A B,
-  Actor.FSet.Equal (Actor.Map.S.remove A (Actor.FSet.singleton B))
-    (if Actor.eq_dec A B then Actor.FSet.empty else Actor.FSet.singleton B).
-Proof.
-  intros A B.
-  compare A B.
-  * intros D. split; intros; Actor.simplify.
-    rewrite Actor.Map.FSetProperties.empty_iff in H. contradiction.
-  * intros D. Actor.simplify.
-    split; [intros [? ?] | intros ?]; subst; auto.
-Qed.
-Hint Rewrite remove_singleton : actor_db.
-
 Lemma EPP_cons_in_inversion : forall I C D PD,
   EPP D (Choreography.Do I C) PD ->
   Actor.FSet.In D (Choreography.Insn.actors I) ->
-  exists I' PD', eppI D I = [I'] /\ PD = Process.Do I' PD'.
+  exists I' PD', EPP.Process.eppI D I = [I'] /\ PD = Process.Do I' PD'.
 Proof.
   intros I C D PD HEPP Hin.
   inversion HEPP; subst; try contradiction;
@@ -2610,44 +2673,44 @@ Lemma WellFormed_projectable : forall C,
   }
 Qed.*) Admitted.
 
-Definition eppN C :=
-  let f := fun A => match epp A C with
+Definition EPP.Process.eppN C :=
+  let f := fun A => match EPP.Process.epp A C with
                     | Some PA => Some (Some PA)
                     | None => None
                     end
   in actor_map f (Choreography.actors C) (Actor.Map.empty _).
 
 
-Lemma find_eppN : forall C A,
+Lemma find_EPP.Process.eppN : forall C A,
   Actor.FSet.In A (Choreography.actors C) ->
-  Actor.Map.find A (eppN C) = epp A C.
+  Actor.Map.find A (EPP.Process.eppN C) = EPP.Process.epp A C.
 Proof.
-  intros C A Hin. unfold eppN.
+  intros C A Hin. unfold EPP.Process.eppN.
   autorewrite with actor_db.
   destruct (Actor.Map.FSetProofs.in_dec A) as [_ | ?]; [ | contradiction].
-  destruct (epp A C); auto.
+  destruct (EPP.Process.epp A C); auto.
 Qed.
  
 Lemma WellFormed_projectable_N : forall C,
   Choreography.WellFormed C ->
-  EPP_N C (eppN C).
+  EPP_N C (EPP.Process.eppN C).
 Proof.
   intros C HC.
   rewrite EPP_N_spec.
   intros D PD HD.
   rewrite EPP_correct.
   Actor.reflect_find.
-  unfold eppN in HD.
+  unfold EPP.Process.eppN in HD.
   autorewrite with actor_db in HD.
   destruct (Actor.Map.FSetProofs.in_dec D (Choreography.actors C))
     as [Hin | Hnin].
-  * destruct (epp D C); try discriminate; auto.
+  * destruct (EPP.Process.epp D C); try discriminate; auto.
   *  discriminate.
 Qed.
 
-Lemma eppN_complete : forall C,
+Lemma EPP.Process.eppN_complete : forall C,
   Choreography.WellFormed C ->
-  (forall D, Actor.FSet.In D (Choreography.actors C) -> Actor.Map.In D (eppN C)).
+  (forall D, Actor.FSet.In D (Choreography.actors C) -> Actor.Map.In D (EPP.Process.eppN C)).
 Proof.
     intros C HWF D Hin.
     assert (HEPP : exists PD, EPP D C PD).
@@ -2655,7 +2718,7 @@ Proof.
     destruct HEPP as [PD HEPP].
     apply EPP_correct in HEPP.
     Actor.reflect_find.
-    rewrite find_eppN; auto.
+    rewrite find_EPP.Process.eppN; auto.
     rewrite HEPP. discriminate.
 Qed.
 
