@@ -260,15 +260,15 @@ Module Cong.
     *)
 
     Inductive Closure R : Process.t -> Process.t -> Prop :=
-    | CBase : forall P1 P2,
+    (*| CBase : forall P1 P2,
       t R P1 P2 ->
       Closure R P1 P2
-    (*| CRefl : forall P1 P2,
+      *)
+    | CRefl : forall P1 P2,
       P1 = P2 ->
       Closure R P1 P2
-      *)
     | CTrans : forall P1 P2 P3,
-      Closure R P1 P2 ->
+      t R P1 P2 ->
       Closure R P2 P3 ->
       Closure R P1 P3.
 
@@ -283,13 +283,25 @@ Module Cong.
   #[global] Instance ClosRefl : forall R, Reflexive (Cong.Closure R).
   Proof.
     intros R x.
-    apply Cong.CBase. reflexivity.
+    apply Cong.CRefl. reflexivity.
+  Qed.
+
+
+  Lemma CBase : forall R P1 P2,
+    t R P1 P2 ->
+    Closure R P1 P2.
+  Proof.
+    intros ? ? ? ?.
+    eapply CTrans; eauto.
+    reflexivity.
   Qed.
 
 
   #[global] Instance CongTrans : forall R, Transitive (Cong.Closure R).
   Proof.
     intros R P1 P2 P3 H12 H13.
+    revert P3 H13.
+    induction H12; intros ? H13; subst; auto.
     eapply Cong.CTrans; eauto.
     (*
     intros R P1 P2 P3 H12. revert P3.
@@ -325,9 +337,9 @@ Module Cong.
   Proof.
     intros R Hsym P1 P2 Hcong.
     induction Hcong; subst; try (constructor; auto; fail).
-    * eapply Cong.CBase; try reflexivity.
+    * rewrite IHHcong.
+      eapply CBase; auto.
       symmetry; auto.
-    * etransitivity; eauto.
   Qed.
 
 
@@ -453,9 +465,8 @@ Definition Equiv : Process.t -> Process.t -> Prop :=
   Proof.
     intros P1 P2 H.
     induction H; try (constructor; auto; fail).
-    * apply Cong.CBase.
+    * eapply Cong.CTrans; eauto.
       apply equal_implies_equiv'; auto.
-    * eapply Cong.CTrans; eauto.  
   Qed.
 
 
@@ -524,8 +535,8 @@ Definition Equiv : Process.t -> Process.t -> Prop :=
       rewrite Hσ.
       f_equiv; auto.
     * eapply Cong.CTrans; eauto.
-      { apply IHHP1; eauto. }
-      { apply IHHP2; eauto. reflexivity. }
+      2:{ apply IHHP; eauto. }
+      { eapply substProper'; eauto. reflexivity. }
   Qed.
 
   Lemma subst_Empty : forall P σ,
@@ -765,27 +776,27 @@ End Label.
     * econstructor; eauto.
       rewrite H0.
       f_equiv.
-      constructor; auto.
+      apply Cong.CBase; auto.
 
     *
       econstructor; eauto.
       rewrite <- H.
-      symmetry; constructor; auto.
+      symmetry; apply Cong.CBase; auto.
 
     * econstructor; eauto.
       + rewrite <- H11; auto.
       + rewrite <- H1; auto.
-        symmetry; constructor; auto.
+        symmetry; apply Cong.CBase; auto.
       + rewrite <- H2; auto.
-        symmetry; constructor; auto.   
+        symmetry; apply Cong.CBase; auto.   
 
     * econstructor; eauto.
-      + rewrite H. destruct b; constructor; auto.
+      + rewrite H. destruct b; apply Cong.CBase; auto.
       + rewrite <- H0. symmetry; auto.
 
     * econstructor; eauto.
       rewrite H.
-      destruct b; constructor; auto. 
+      destruct b; apply Cong.CBase; auto. 
   Qed.
 
   Lemma step_equal_l : forall P l P',
@@ -797,8 +808,8 @@ End Label.
     intros P l P' Hstep P0 HP.
     revert l P' Hstep.
     induction HP; intros ? ? Hstep.
-    * eapply step_cong_l; eauto.
     * subst; auto.
+    * apply IHHP. eapply step_cong_l; eauto. 
   Qed.   
 
   Lemma step_cong_r : forall P l P',
@@ -815,29 +826,29 @@ End Label.
 
     * econstructor; eauto.
       rewrite H0; auto.
-      constructor; auto.
+      apply Cong.CBase; auto.
 
     * econstructor; eauto.
       rewrite  <- H0. symmetry.
-      constructor; auto.
+      apply Cong.CBase; auto.
 
 
     * econstructor; eauto.
-      rewrite H. constructor; auto.
+      rewrite H. apply Cong.CBase; auto.
 
     * econstructor; eauto.
       + rewrite H0; auto.
       + rewrite H1; auto.
-        constructor; auto.
+        apply Cong.CBase; auto.
       + rewrite H2; auto.
-        constructor; auto.   
+        apply Cong.CBase; auto.   
 
     * econstructor; eauto.
-      + rewrite <- H. symmetry; constructor; auto.
+      + rewrite <- H. symmetry; apply Cong.CBase; auto.
 
     * econstructor; eauto.
       rewrite <- H.
-      symmetry; constructor; auto.
+      symmetry; apply Cong.CBase; auto.
   Qed.
 
 
@@ -850,8 +861,8 @@ End Label.
     intros P l P' Hstep P0 HP'.
     revert l P Hstep.
     induction HP'; intros ? ? Hstep.
-    * eapply step_cong_r; eauto.
     * subst; auto.
+    * apply IHHP'. eapply step_cong_r; eauto.
   Qed.
  
   Global Instance stepProper : Proper (Equal ==> Label.Equiv ==> Equal ==> iff) step.
@@ -1055,8 +1066,10 @@ Module Confluence.
     intros ? ? ? ? ? ? Hclos.
     revert P2.
     induction Hclos; intros.
-    * constructor. constructor; auto; reflexivity.
-    * rewrite IHHclos1. auto.
+    * subst. reflexivity.
+    * apply Cong.CTrans with (P2 := SendIf b tgt P2 P0).
+      { constructor; auto; reflexivity. }
+      { apply IHHclos. }
   Qed. 
   Lemma SendIf_cong_R : forall R b tgt P1 P2 P2',
     Cong.Closure R P2 P2' ->
@@ -1065,8 +1078,9 @@ Module Confluence.
     intros ? ? ? ? ? ? Hclos.
     revert P1.
     induction Hclos; intros.
-    * constructor. constructor; auto; reflexivity.
-    * rewrite IHHclos1. auto.
+    * subst. reflexivity.
+    * rewrite <- IHHclos.
+      apply Cong.CBase. constructor; auto; reflexivity.
   Qed. 
 
   #[global] Instance SendIfClosureProper : forall R,
@@ -1075,7 +1089,7 @@ Module Confluence.
     intros ? ? b ? tgt1 tgt2 Htgt P1 P1' HP1 P2 P2' HP2; subst.
     erewrite SendIf_cong_L; eauto.
     erewrite SendIf_cong_R; eauto.
-    constructor. constructor; auto; reflexivity.
+    apply Cong.CBase. constructor; auto; reflexivity.
   Qed.
   #[global] Instance ReceiveIfClosureProper : forall R,
     Proper (eq ==> Cong.Closure R ==> Cong.Closure R ==> Cong.Closure R) ReceiveIf.
@@ -1106,8 +1120,9 @@ Module Confluence.
           apply cong_LetIn_unit_inversion in H2.
           destruct H2 as [? | [P0 [? H0]]]; subst.
           { eexists; split; reflexivity. }
-          exists P0. split; auto. { constructor; auto. }
-          constructor. constructor. constructor.
+          exists P0. split; auto.
+          { apply Cong.CBase; auto. }
+          apply Cong.CBase. constructor. constructor.
         + apply cong_LetIn_pair_inversion in H2.
           destruct H2 as [? | [H2 | H2]].
           - subst. eexists; split; reflexivity.
@@ -1115,12 +1130,12 @@ Module Confluence.
               subst.
             exists (LetIn p1 (Ret x) (LetIn p2 (Ret x0) x1)).
             split.
-            { constructor; constructor; try reflexivity.
+            { apply Cong.CBase; constructor; try reflexivity.
               constructor; try reflexivity.
               auto.
             }
             {
-              constructor. apply Cong.BaseCong.
+              apply Cong.CBase. apply Cong.BaseCong.
               apply LetPairRet.
             }
           - destruct H2 as [P2' [P0' [P3' [? [H0 [H3 H2]]]]]];
@@ -1137,11 +1152,11 @@ Module Confluence.
             exists (LetIn p1 P0' (LetIn p2 P3' P2')).
             split.
             {
-              constructor. constructor; auto.
+              apply Cong.CBase. constructor; auto.
               constructor; auto.
             }
             {
-              constructor. apply Cong.BaseCong.
+              apply Cong.CBase. apply Cong.BaseCong.
               constructor.
             }
 
@@ -1152,12 +1167,12 @@ Module Confluence.
           exists (LetIn p1 (Ret e1) (LetIn p2 (Ret e2) P02')).
           split.
           {
-            constructor.
+            apply Cong.CBase.
             constructor; auto; try reflexivity.
             constructor; auto; try reflexivity.
           }
           {
-            constructor.
+            apply Cong.CBase.
             apply Cong.BaseCong.
             constructor.
           }
@@ -1167,20 +1182,20 @@ Module Confluence.
       2:{
         inversion H; subst; clear H.
         + apply cong_ret_inversion in H6; subst.
-          exists P2'. split; [ | constructor; auto ].
-          { repeat constructor. }
+          exists P2'. split; [ | apply Cong.CBase; auto ].
+          { apply Cong.CBase. repeat constructor. }
         + inversion H6; subst; clear H6.
           { exists (LetIn p1 P1'0 (LetIn p0 P2'0 P2')).
             split.
-            { constructor. apply Cong.BaseCong. constructor. }
-            { constructor. constructor; auto. constructor; auto. }
+            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
+            { apply Cong.CBase. constructor; auto. constructor; auto. }
           }
           {
             inversion H; subst; clear H.
             exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
-            { constructor. apply Cong.BaseCong. constructor. }
-            { constructor. constructor; auto; try reflexivity.
+            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
+            { apply Cong.CBase. constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
             }
           }
@@ -1188,8 +1203,8 @@ Module Confluence.
         + apply cong_ret_inversion in H6; subst.
           exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
-            { constructor. apply Cong.BaseCong. constructor. }
-            { constructor. constructor; auto; try reflexivity.
+            { apply Cong.CBase. apply Cong.BaseCong. constructor. }
+            { apply Cong.CBase. constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
             }
 
@@ -1212,7 +1227,7 @@ Module Confluence.
         apply cong_ret_inversion in H4; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
-        { constructor. constructor. constructor. }
+        { apply Cong.CBase. constructor. constructor. }
       }
       inversion H2; subst; clear H2.
       2:{
@@ -1221,7 +1236,7 @@ Module Confluence.
         apply cong_ret_inversion in H5; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
-        { constructor. constructor. constructor. }
+        { apply Cong.CBase. constructor. constructor. }
       }
       destruct (IHP1 P1' P1'0) as [P01 [HP01 HP01']]; auto.
       destruct (IHP2 P2' P2'0) as [P02 [HP02 HP02']]; auto.
@@ -1252,7 +1267,7 @@ Module Confluence.
       + rewrite HP01.
         rewrite HP02. reflexivity.
       + rewrite HP01'. rewrite HP02'.
-        constructor; constructor; auto; try reflexivity.
+        apply Cong.CBase; constructor; auto; try reflexivity.
         rewrite <- Htgts, <- Htgts'. reflexivity.
 
     * apply cong_receiveif_inversion in H1; subst.
@@ -1292,20 +1307,56 @@ Module Confluence.
   Proof.
     intros ? ? ? H.
     dependent induction H.
-    * apply cong_PairRet_inversion; auto.
-    * (* transitivity *)
-      (* (ret e1, ret e2) == P2 == P3 *)
-      destruct (IHClosure1 e1 e2); auto.
-      subst.
-      apply equiv_ret_inversion in H0; subst.
-      right; auto.
+    * left. auto. 
+    * apply cong_PairRet_inversion in H.
+      destruct H as [? | ?]; subst.
+      + apply IHClosure; auto.
+      + apply equiv_ret_inversion in H0; subst.
+        auto.
   Qed.
+
+  (*
+  Lemma equiv_confluent : forall P P2,
+      Equiv P P2 ->
+      forall P1, Equiv P P1 ->
+
+      exists P0,
+        Equiv P1 P0 /\
+        Equiv P2 P0.
+  Proof.
+    intros P P2 H.
+    induction H; intros ? H1; subst.
+    { exists P0. split; auto. reflexivity. }
+    revert P2 P3 H H0 IHClosure.
+    induction H1; intros ? ? P12 P23 IH; subst.
+    {  exists P3. split; try reflexivity.
+      rewrite <- P23.
+      apply Cong.CBase; auto.
+    }
+
+
+    edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
+        eauto.
+    (*
+    P1 -> P2 ==> P3
+          |
+          |=> P20  ==> P30
+          |         /^
+    P1 -> P0 ==> P4
+    
+    *)
+
+
+    (* P0 => P20 
+      thus by IH: exists P0, P1 => P0 /\ P4 => P0
+    *)
+    *)
 
 
   (* Maybe would be easier if we made the transitivity of Equiv to have a step in it? rather than generic transitivity... *)
   Lemma cong_equiv1_confluent : forall P P2,
       Equiv P P2 ->
-      forall P1, Cong.t EquivR P P1 ->
+      forall P1, Cong.t EquivR P P1 \/ Equiv P P1 ->
 
       exists P0,
         Equiv P1 P0 /\
@@ -1313,6 +1364,47 @@ Module Confluence.
   Proof.
     intros ? ? H.
     induction H; intros ? H1.
+    * subst. exists P0. 
+      split; try reflexivity.
+      destruct H1; auto.
+      apply Cong.CBase; auto.
+    * destruct H1 as [H1 | H1].
+      +
+        (*
+          P1 -> P2 => P3
+                |     |=> P23
+                |=> P02
+          P1 -> P0
+        *)
+        edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
+        eauto.
+        destruct (IHClosure P20) as [P23 [H23 H23']]; auto.
+        exists P23; split; auto.
+        rewrite <- H23; auto.
+
+      + assert (H0' : Cong.t EquivR P2 P3 \/ Equiv P2 P3).
+        { auto. }
+        assert (H' : Cong.t EquivR P1 P2 \/ Equiv P1 P2).
+        { auto. }
+        clear H0 H.
+        revert P2 H' H0' IHClosure.
+        induction H1; subst; intros ? ? ? IHClosure0.
+        - exists P3. split; try reflexivity.
+          transitivity P0; auto.
+          { destruct H'; auto. apply Cong.CBase; auto. }
+          { destruct H0'; auto. apply Cong.CBase; auto. }
+
+        - 
+      (*
+      P1 -> P2 => P0
+      P1 => P4 => P3
+      *)
+      edestruct (cong_equiv_confluent P1 P2) as [P20 [HP20 HP20']];
+        eauto.
+      destruct (IHClosure0 P20) as [P23 [H23 H23']]; auto.
+        exists P23; split; auto.
+        rewrite <- H23; auto.
+
     * eapply cong_equiv_confluent; eauto.
     * apply IHClosure1 in H1.
       destruct H1 as [P02 [H02 H02']].
