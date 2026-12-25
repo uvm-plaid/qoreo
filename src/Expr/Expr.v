@@ -293,6 +293,40 @@ Module Substitution.
     | _, _ => @Var.Map.empty _
     end.
 
+    #[global] Instance subst_Proper :
+      Proper (Var.Map.Equal ==> eq ==> eq) subst.
+    Proof.
+      intros σ1 σ2 Hσ ? e ?; subst.
+      revert σ1 σ2 Hσ.
+      induction e; intros ? ? Hσ;
+        simpl; auto;
+        try erewrite IHe1; eauto;
+        try erewrite IHe2; eauto;
+        try erewrite IHe3; eauto;
+        try erewrite IHe; eauto.
+      * rewrite Hσ. auto.
+      * rewrite Hσ. reflexivity.
+      * rewrite Hσ. reflexivity.
+      * rewrite Hσ. reflexivity.
+    Qed.
+    
+    Lemma expr_subst_Empty : forall e σ,
+      Var.Map.Empty σ ->
+      Expr.Substitution.subst σ e = e.
+    Proof.
+      induction e; intros σ Hσ;
+        simpl; auto;
+        try (Var.simplify; fail);
+        try (
+          try rewrite IHe1; auto;
+          try rewrite IHe2; auto;
+          try rewrite IHe3; auto;
+          try rewrite IHe; auto;
+          Var.simplify;
+          fail
+        ).
+    Qed.
+
 End Substitution.
 
 

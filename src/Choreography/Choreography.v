@@ -351,6 +351,25 @@ Module Choreography.
       end.
 
 
+    #[global] Instance substProper :
+      Proper (ChorEnv.Equal ==> eq ==> eq) Choreography.Choreography.subst.
+    Proof.
+      intros s1 s2 Hs ? C ?; subst.
+      revert s1 s2 Hs.
+      induction C; intros ? ? Hs; simpl; auto.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+        rewrite Hs. reflexivity.
+      * rewrite Hs. reflexivity.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+      * rewrite Hs. reflexivity.
+      * erewrite IHC1; eauto.
+        erewrite IHC2; eauto.
+        rewrite Hs. reflexivity.
+    Qed.
+
+
     Fixpoint substitution_of_pattern (p : Pattern.t) (V : t) : ChorEnv.t Expr.t :=
       match p, V with
       | Pattern.Loc A p', Loc A' v =>
