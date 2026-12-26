@@ -59,7 +59,9 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
 
   Import List.ListNotations.
   Inductive PartitionList {α} : M.t α -> list (M.t α) -> Prop :=
-  | PartitionEq : forall M, PartitionList M [M]
+  | PartitionEq : forall M1 M2,
+    Equal M1 M2 ->
+    PartitionList M1 [M2]
   | PartitionCons : forall M M1 M2 ls,
     Partition M M1 M2 ->
     PartitionList M2 ls ->
@@ -191,10 +193,38 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
 
     (** PartitionList *)
 
+    Lemma PartitionList_proper : forall A (M1 : t A) l1,
+      PartitionList M1 l1 -> 
+      forall M2 l2,
+      Equal M1 M2 ->
+      SetoidList.eqlistA Equal l1 l2 ->
+      PartitionList M2 l2.
+    Proof.
+      intros A M1 l1 H.
+      induction H; intros ? ? HM Hl.
+      * inversion Hl; subst; clear Hl.
+        inversion H4; subst; clear H4.
+        constructor.
+        rewrite <- HM.
+        rewrite H.
+        auto.
+      * inversion Hl; subst; clear Hl.
+        econstructor; eauto.
+        { rewrite <- HM. rewrite <- H3. eauto. }
+        {
+          eapply IHPartitionList; eauto.
+          reflexivity.
+        }
+    Qed.
+
     #[local] Instance PartitionListProper : forall A,
       Proper (@M.Equal A ==> SetoidList.eqlistA M.Equal ==> iff) (@PartitionList A).
     Proof.
-    Admitted.
+      intros A M1 M2 HM l1 l2 Hl.
+      split; intros.
+      * eapply PartitionList_proper; eauto.
+      * eapply PartitionList_proper; try symmetry; eauto. 
+    Qed.
 
 
     (** Domain *)
@@ -370,6 +400,17 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
         autorewrite with qoreo_db.
         rewrite IHm1.
         reflexivity.
+    Qed.
+
+    Lemma domain_concat : forall A (m1 m2 : M.t A),
+      FSet.Equal (domain (concat m1 m2))
+        (FSet.union (domain m1) (domain m2)).
+    Proof.
+      intros A m1 m2 x.
+      rewrite FSetProperties.union_iff.
+      repeat rewrite domain_In.
+      rewrite concat_in.
+      tauto.
     Qed.
 
 
@@ -1206,6 +1247,35 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       apply partition_empty_inv1 in Hpart; auto.
     Qed.
 
+    Lemma partition_empty_components_iff : forall {A}
+      (m m1 m2 : M.t A),
+      Partition m m1 m2 ->
+      (M.Empty m1 /\ M.Empty m2 <-> M.Empty m).
+    Proof.
+      intros A m m1 m2 Hpart.
+      split.
+      - intros [Hempty1 Hempty2].
+        apply partition_concat in Hpart.
+        destruct Hpart as [_ Hequal].
+        rewrite Hequal.
+        apply Empty_concat.
+        auto.
+      - intros Hempty.
+        apply empty_map_equal in Hempty.
+        rewrite Hempty in Hpart.
+        split.
+        + intros x a Hmapsto.
+          apply F.find_mapsto_iff in Hmapsto.
+          rewrite (partition_empty_inv1 _ _ Hpart) in Hmapsto.
+          rewrite F.empty_o in Hmapsto.
+          discriminate.
+        + intros x a Hmapsto.
+          apply F.find_mapsto_iff in Hmapsto.
+          rewrite (partition_empty_inv2 _ _ Hpart) in Hmapsto.
+          rewrite F.empty_o in Hmapsto.
+          discriminate.
+    Qed.
+
     (* Only true in both directions if f is injective *)
     Lemma partition_map : forall A B (f : A -> B) m m1 m2,
       Partition m m1 m2 ->
@@ -1821,6 +1891,87 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       rewrite mapsto_fset_fold_iff.
       rewrite FSetProperties.elements_iff.
       reflexivity.
+    Qed.
+
+    Lemma equal_of_mapsto_iff : forall A (m1 m2 : M.t A),
+      (forall x a, M.MapsTo x a m1 <-> M.MapsTo x a m2) ->
+      M.Equal m1 m2.
+    Proof.
+      intros A m1 m2 Hmaps x.
+      destruct (M.find x m1) as [a1 |] eqn:Hfind1;
+        destruct (M.find x m2) as [a2 |] eqn:Hfind2;
+        try reflexivity.
+      - assert (Hmap : M.MapsTo x a1 m1).
+        { apply F.find_mapsto_iff. exact Hfind1. }
+        apply (proj1 (Hmaps x a1)) in Hmap.
+        apply F.find_mapsto_iff in Hmap.
+        rewrite Hfind2 in Hmap.
+        inversion Hmap; subst; reflexivity.
+      - assert (Hmap : M.MapsTo x a1 m1).
+        { apply F.find_mapsto_iff. exact Hfind1. }
+        apply (proj1 (Hmaps x a1)) in Hmap.
+        apply F.find_mapsto_iff in Hmap.
+        rewrite Hfind2 in Hmap.
+        discriminate.
+      - assert (Hmap : M.MapsTo x a2 m2).
+        { apply F.find_mapsto_iff. exact Hfind2. }
+        apply (proj2 (Hmaps x a2)) in Hmap.
+        apply F.find_mapsto_iff in Hmap.
+        rewrite Hfind1 in Hmap.
+        discriminate.
+    Qed.
+
+    Lemma setminus_union : forall {A} X1 X2 (m : M.t A),
+      M.Equal (setminus (FSet.union X1 X2) m)
+        (setminus X1 (setminus X2 m)).
+    Proof.
+      intros A X1 X2 m.
+      apply equal_of_mapsto_iff.
+      intros x a.
+      repeat rewrite setminus_mapsto_iff.
+      rewrite FSetProperties.union_iff.
+      tauto.
+    Qed.
+
+    Lemma remove_singleton : forall A B,
+      FSet.Equal (FSet.remove A (FSet.singleton B))
+        (if E.eq_dec A B then FSet.empty else FSet.singleton B).
+    Proof.
+      intros A B x.
+      Proofs.compare A B.
+      - repeat rewrite FSetProperties.remove_iff.
+        repeat rewrite FSetProperties.singleton_iff.
+        repeat rewrite FSetProperties.empty_iff.
+        tauto.
+      - repeat rewrite FSetProperties.remove_iff.
+        repeat rewrite FSetProperties.singleton_iff.
+        split.
+        + intros [Hin _]. exact Hin.
+        + intros Hin. split; [exact Hin |].
+          intros Hneq.
+          apply Heq.
+          eapply E.eq_trans; eauto using E.eq_sym.
+    Qed.
+
+    Lemma setminus_empty_map : forall A X,
+      M.Equal (setminus X (M.empty A)) (M.empty A).
+    Proof.
+      intros A X.
+      apply equal_of_mapsto_iff.
+      intros x a.
+      rewrite setminus_mapsto_iff.
+      rewrite F.empty_mapsto_iff.
+      tauto.
+    Qed.
+
+    Lemma setminus_empty_source : forall X A (m : M.t A),
+      M.Empty m ->
+      M.Empty (setminus X m).
+    Proof.
+      intros X A m Hempty x a Hmap.
+      apply setminus_mapsto_iff in Hmap.
+      destruct Hmap as [_ Hmap].
+      eapply Hempty; eauto.
     Qed.
 
 
@@ -3254,6 +3405,7 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       * reflect_find - simplifies hypotheses and goals by reflecting to the find function
       * solve - tries to prove goals through reflection to find 
       * partition_concat  - simplifies goals specifically that deal with the intersection of partition and concatenation
+      * compare_in_next - destructs an in_dec call in the goal
 
     vsimpl builds on the following tactics in MapFacts:
       * simpl_Empty       - simplifies Map.Empty goals/hypotheses and substitutes
@@ -3279,6 +3431,13 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
     Ltac vsimpl := Proofs.vsimpl.
     Ltac partition_concat := Proofs.partition_concat.
     Ltac solve := Proofs.solve.
+
+    Ltac compare_in_next :=
+      match goal with
+      | [ |- context[FSetProofs.in_dec ?x ?X] ] =>
+        let Hin := fresh "Hin" in
+        destruct (FSetProofs.in_dec x X) as [Hin | Hin]
+      end.
 
   End Tactics.
 

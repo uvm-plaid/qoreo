@@ -244,8 +244,8 @@ Admitted.
 
 Lemma send_completeness : forall C A B v PA' PB' T ρ,
     A <> B ->
-    Process.step (EPP.Process.epp A C) (Network.Label.Send v B) PA' ->
-    Process.step (EPP.Process.epp B C) (Network.Label.Receive A v) PB' ->
+    Process.step (EPP.Process.epp A C) (Process.Label.Send v B) PA' ->
+    Process.step (EPP.Process.epp B C) (Process.Label.Receive A v) PB' ->
     exists C',
         (forall D, EPP.Process.epp D C' = if Actor.eq_dec D A then PA' else if Actor.eq_dec D B then PB' else EPP.Process.epp D C)
         /\ Choreography.step C T ρ (Choreography.Label.Send A v B) C' T ρ.
