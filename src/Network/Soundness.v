@@ -1,7 +1,7 @@
 From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Network EPP Proofs Shape.
+From Qoreo.Network Require Import Network EPP EPPProofs Proofs Shape.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -67,7 +67,7 @@ Proof.
 
       assert (Hp : EPP.Pattern.epp A p = Shape.Pattern.unit s1).
       {
-        apply EPP.Process.project_nonparticipant_pattern_to_unit; auto.
+        apply EPPProofs.Process.project_nonparticipant_pattern_to_unit; auto.
       }
       rewrite Hp.
       assert (Hvars : Var.FSet.Equal (Expr.Pattern.vars (Shape.Pattern.unit s1)) Var.FSet.empty).
@@ -127,7 +127,7 @@ Proof.
   induction HWT; simpl; intros Hin; auto.
   * simpl in *. Actor.simplify.
     
-    erewrite EPP.Process.project_nonparticipant_pattern_to_unit; eauto.
+    erewrite EPPProofs.Process.project_nonparticipant_pattern_to_unit; eauto.
     replace (Shape.Pattern.shape p) with s1.
     2:{
       erewrite Shape.Pattern.wf_eq; eauto.
@@ -533,7 +533,7 @@ Module EpsilonStep.
       *)
       assert (Hin_l : Actor.FSet.In D0 (Choreography.Label.actors l)).
       {
-        eapply EPP.Label.epp_nonempty_in; eauto.
+        eapply EPPProofs.Label.epp_nonempty_in; eauto.
         rewrite Hl0; discriminate.
       }
       assert (Hin_C1 : Actor.FSet.In D0 (Choreography.actors C1)).
@@ -555,7 +555,7 @@ Module EpsilonStep.
           }
           eapply let_in_C1'; eauto; try reflexivity.
           2:{
-              apply EPP.Process.project_nonparticipant_pattern_to_unit;
+              apply EPPProofs.Process.project_nonparticipant_pattern_to_unit;
                 eauto.
               erewrite Shape.Pattern.wf_actors;
                 eauto.
@@ -584,7 +584,7 @@ Module EpsilonStep.
         that [[C1]]_A == ()
         *)
       assert (Hin_l : Actor.FSet.In D0 (Choreography.Label.actors l)).
-      { eapply EPP.Label.epp_nonempty_in; eauto.
+      { eapply EPPProofs.Label.epp_nonempty_in; eauto.
         rewrite Hl0; discriminate.
       }
       assert (Hin_C1 : ~ Actor.FSet.In D0 (Choreography.Choreography.actors C1)).
@@ -742,7 +742,7 @@ Module EpsilonStep.
           }
           eapply Shape.Process.let_in_unit_epsilon.
           {
-            eapply EPP.Process.project_nonparticipant_pattern_to_unit;
+            eapply EPPProofs.Process.project_nonparticipant_pattern_to_unit;
               eauto.
           }
           {
@@ -792,7 +792,7 @@ Module EpsilonStep.
           rewrite Shape.Pattern.wf_actors; eauto.
         }
         eapply Shape.Process.let_in_unit_epsilon.
-        { eapply EPP.Process.project_nonparticipant_pattern_to_unit; 
+        { eapply EPPProofs.Process.project_nonparticipant_pattern_to_unit;
             eauto.
         }
         {
@@ -810,7 +810,7 @@ Module EpsilonStep.
           rewrite Shape.Pattern.wf_actors; eauto.
         }
         eapply Shape.Process.let_in_unit_epsilon.
-        { eapply EPP.Process.project_nonparticipant_pattern_to_unit; 
+        { eapply EPPProofs.Process.project_nonparticipant_pattern_to_unit;
             eauto.
         }
         {
@@ -998,7 +998,7 @@ Proof.
     destruct (EPP.Label.epp D refs cfg refs' cfg' l) eqn:Hepp;
       auto.
     { exfalso. apply Hin.
-      eapply EPP.Label.epp_nonempty_in; eauto.
+      eapply EPPProofs.Label.epp_nonempty_in; eauto.
       rewrite Hepp. discriminate.
     }
 Qed.

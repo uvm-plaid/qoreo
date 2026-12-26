@@ -168,6 +168,7 @@ Module Choreography.
   | WFSend : forall A e B,
       WellFormed (Choreography.Send A e B) (Loc B)
   | WFEPR : forall A B,
+      A <> B ->
       WellFormed (Choreography.EPR A B) (Pair (Loc A) (Loc B))
   | WFIf : forall A e C1 C2 s,
       WellFormed C1 s ->
@@ -230,6 +231,20 @@ Module Choreography.
       econstructor; eauto.
     * repeat econstructor; eauto.
     * destruct b; auto. 
+  Qed.
+
+  Lemma wf_injective : forall C s1 s2,
+    Choreography.WellFormed C s1 ->
+    Choreography.WellFormed C s2 ->
+    s1 = s2.
+  Proof.
+    induction C; intros s1 s2 HWF1 HWF2;
+      inversion HWF1; subst; clear HWF1;
+      inversion HWF2; subst; clear HWF2;
+      auto.
+    * f_equal.
+      apply IHC1; auto.
+      apply IHC2; auto.
   Qed.
 
 End Choreography.

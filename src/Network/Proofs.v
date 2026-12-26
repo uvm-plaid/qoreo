@@ -15,7 +15,7 @@ Require Import Stdlib.Program.Equality.
 From Qoreo.Base Require Var Config ChorEnv.
 From Qoreo.Expr Require Expr.
 From Qoreo.Choreography Require Choreography.
-From Qoreo.Network Require Import Network EPP.
+From Qoreo.Network Require Import Network Shape EPP.
 From Stdlib Require Import Morphisms (* for Proper *).
 
 Module Label := Choreography.Label.
@@ -28,6 +28,233 @@ Require Import Stdlib.Structures.Equalities.
 Import Actor.Map.Tactics.
 
 Import Network.EPP.Network.
+
+
+Ltac inversion_step :=
+  repeat match goal with
+  | [ H : Process.step (Process.Ret _) _ _ |- _ ] =>
+    inversion H; subst; clear H
+  | [ H : Expr.step Expr.Unit _ _ _ _ _ |- _ ] =>
+    inversion H
+  end.
+
+Lemma equal_ret_inversion : forall e P,
+  Process.Equal (Process.Ret e) P ->
+  P = Process.Ret e.
+Proof.
+  intros e P Heq.
+  dependent induction Heq; auto.
+  inversion H; subst; clear H.
+  apply IHHeq; auto.
+  inversion H0.
+Qed.
+
+Lemma equal_pair_inversion : forall P1 P2 P,
+  Process.Equal (Process.Pair P1 P2) P ->
+  exists P1' P2',
+    P = Process.Pair P1' P2'
+    /\ Process.Equal P1 P1'
+    /\ Process.Equal P2 P2'.
+Proof.
+  intros P1 P2 P Heq.
+  dependent induction Heq.
+  - intros; subst.
+    exists P1, P2.
+    repeat split; try reflexivity; constructor; reflexivity.
+  - inversion H; subst.
+    destruct (IHHeq P1' P2' eq_refl)
+      as [P1'' [P2'' [HP3 [HE1 HE2]]]].
+    exists P1'', P2''; repeat split.
+    + exact HP3.
+    + eapply Process.Cong.CTrans with (P2 := P1').
+      * exact H2.
+      * exact HE1.
+    + eapply Process.Cong.CTrans with (P2 := P2').
+      * exact H4.
+      * exact HE2.
+    + inversion H0.
+Qed.
+
+Lemma equal_let_inversion : forall p P1 P2 P,
+  Process.Equal (Process.LetIn p P1 P2) P ->
+  exists P1' P2',
+    P = Process.LetIn p P1' P2'
+    /\ Process.Equal P1 P1'
+    /\ Process.Equal P2 P2'.
+Proof.
+  intros p P1 P2 P Heq.
+  dependent induction Heq.
+  - intros; subst.
+    exists P1, P2.
+    repeat split; try reflexivity; constructor; reflexivity.
+  - inversion H; subst.
+    destruct (IHHeq p2 P1' P2' eq_refl)
+      as [P1'' [P2'' [HP3 [HE1 HE2]]]].
+    exists P1'', P2''; repeat split.
+    + exact HP3.
+    + eapply Process.Cong.CTrans with (P2 := P1').
+      * exact H5.
+      * exact HE1.
+    + eapply Process.Cong.CTrans with (P2 := P2').
+      * exact H6.
+      * exact HE2.
+    + inversion H0.
+Qed.
+
+Lemma equal_send_inversion : forall e B P,
+  Process.Equal (Process.Send e B) P ->
+  P = Process.Send e B.
+Proof.
+  intros e B P Heq.
+  dependent induction Heq; auto.
+  inversion H; subst; clear H.
+  apply IHHeq; auto.
+  inversion H0.
+Qed.
+
+Lemma equal_receive_inversion : forall B P,
+  Process.Equal (Process.Receive B) P ->
+  P = Process.Receive B.
+Proof.
+  intros B P Heq.
+  dependent induction Heq; auto.
+  inversion H; subst; clear H.
+  apply IHHeq; auto.
+  inversion H0.
+Qed.
+
+Lemma equal_epr_inversion : forall B P,
+  Process.Equal (Process.EPR B) P ->
+  P = Process.EPR B.
+Proof.
+  intros B P Heq.
+  dependent induction Heq; auto.
+  inversion H; subst; clear H.
+  apply IHHeq; auto.
+  inversion H0.
+Qed.
+
+Lemma equal_sendif_inversion : forall e tgt P1 P2 P,
+  Process.Equal (Process.SendIf e tgt P1 P2) P ->
+  exists tgt' P1' P2',
+    P = Process.SendIf e tgt' P1' P2'
+    /\ Actor.FSet.Equal tgt' tgt
+    /\ Process.Equal P1 P1'
+    /\ Process.Equal P2 P2'.
+Proof.
+  intros e tgt P1 P2 P Heq.
+  dependent induction Heq.
+  - intros; subst.
+    exists tgt, P1, P2.
+    split; [reflexivity|].
+    split; [intro a; tauto|].
+    split; [constructor; reflexivity|constructor; reflexivity].
+  - inversion H; subst.
+    destruct (IHHeq e2 tgts2 P1' P0' eq_refl)
+      as [tgt'' [P1'' [P2'' [HP3 [Htgt [HP1 HP2]]]]]].
+    exists tgt'', P1'', P2''; repeat split.
+    + exact HP3.
+    + intro Hin.
+      apply (proj2 (H8 a)).
+      apply (proj1 (Htgt a)).
+      exact Hin.
+    + intro Hin.
+      apply (proj2 (Htgt a)).
+      apply (proj1 (H8 a)).
+      exact Hin.
+    + eapply Process.Cong.CTrans with (P2 := P1').
+      * exact H6.
+      * exact HP1.
+    + eapply Process.Cong.CTrans with (P2 := P0').
+      * exact H7.
+      * exact HP2.
+    + inversion H0.
+Qed.
+
+Lemma equal_receiveif_inversion : forall B P1 P2 P,
+  Process.Equal (Process.ReceiveIf B P1 P2) P ->
+  exists P1' P2',
+    P = Process.ReceiveIf B P1' P2'
+    /\ Process.Equal P1 P1'
+    /\ Process.Equal P2 P2'.
+Proof.
+  intros B P1 P2 P Heq.
+  dependent induction Heq.
+  - intros; subst.
+    exists P1, P2.
+    repeat split; try reflexivity; constructor; reflexivity.
+  - inversion H; subst.
+    destruct (IHHeq B0 P1' P0' eq_refl)
+      as [P1'' [P2'' [HP3 [HP1 HP2]]]].
+    exists P1'', P2''; repeat split.
+    + exact HP3.
+    + eapply Process.Cong.CTrans with (P2 := P1').
+      * exact H5.
+      * exact HP1.
+    + eapply Process.Cong.CTrans with (P2 := P0').
+      * exact H6.
+      * exact HP2.
+    + inversion H0.
+Qed.
+
+Lemma equal_unit_inversion : forall s P,
+  Process.Equal (Shape.Process.unit s) P ->
+  P = Shape.Process.unit s.
+Proof.
+  induction s; intros P Heq; simpl in *.
+  * apply equal_ret_inversion; auto.
+  * apply equal_ret_inversion; auto.
+  * apply equal_pair_inversion in Heq.
+    destruct Heq as [P1' [P2' [? [? ?]]]]; subst.
+    f_equal.
+    apply IHs1; auto.
+    apply IHs2; auto.
+Qed.
+
+Lemma equal_Unit_inversion : forall s P,
+  Process.Equal (Shape.Process.unit s) P ->
+  P = Shape.Process.unit s.
+Proof.
+  apply equal_unit_inversion.
+Qed.
+
+Ltac inversion_eq :=
+  repeat match goal with
+  | [ H : Process.EqualR _ _ |- _ ] => inversion H
+  | [ H : Process.Cong.t _ (_ _) _ |- _ ] => inversion H; subst; clear H
+  | [ H : Process.Equal (Process.Ret ?e) ?P |- _ ] =>
+    rewrite (equal_ret_inversion e P H) in *;
+    clear P H
+  | [ H : Process.Equal (Process.Pair ?P1 ?P2) ?P |- _ ] =>
+    destruct (equal_pair_inversion P1 P2 P H)
+      as [? [? [? [? ?]]]]; subst;
+      clear P H
+  | [ H : Process.Equal (Process.LetIn ?p ?P1 ?P2) ?P |- _ ] =>
+    destruct (equal_let_inversion p P1 P2 P H)
+      as [? [? [? [? ?]]]]; subst;
+      clear P H
+  | [ H : Process.Equal (Process.Send _ _) ?P |- _ ] =>
+    rewrite (equal_send_inversion _ _ P H) in *;
+    clear P H
+  | [ H : Process.Equal (Process.Receive _) ?P |- _ ] =>
+    rewrite (equal_receive_inversion _ P H) in *;
+    clear P H
+  | [ H : Process.Equal (Process.EPR _) ?P |- _ ] =>
+    rewrite (equal_epr_inversion _ P H) in *;
+    clear P H
+  | [ H : Process.Equal (Process.SendIf _ _ _ _) ?P |- _ ] =>
+    destruct (equal_sendif_inversion _ _ _ _ P H)
+      as [? [? [? [? [? [? ?]]]]]]; subst;
+      clear H
+  | [ H : Process.Equal (Process.ReceiveIf _ _ _) ?P |- _ ] =>
+    destruct (equal_receiveif_inversion _ _ _ P H)
+      as [? [? [? [? ?]]]]; subst;
+      clear H
+  | [ H : Process.Equal (Shape.Process.unit _) ?P |- _ ] =>
+    rewrite (equal_unit_inversion _ P H) in *;
+    clear P H
+  end.
+  
 (*
 Lemma EPP_correct : forall A C P,
     EPP A C P <-> EPP.Process.epp A C = Some P.

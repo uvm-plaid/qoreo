@@ -5,17 +5,7 @@ From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
 From Qoreo.Network Require Import Network Shape.
 
-From Stdlib Require Import Structures.Equalities.
-From Stdlib Require Import Program.Equality.
-From Stdlib Require Import Logic.
-From Stdlib Require Import Logic.Decidable.
-From Stdlib Require Import Bool.Bool.
-From Stdlib Require Import Setoid.
-From Stdlib Require Import Morphisms (* for Proper *).
-
 Module Choreography := Choreography.Choreography.
-
-(* TODO: this file takes too long to compile, move some of the proofs out. *)
 
 Module Typ.
   Fixpoint epp (A : Actor.t) (τ : Choreography.Typ.t) : Expr.Typ.t :=
@@ -39,36 +29,93 @@ Module Pattern.
         Expr.Pattern.Pair (epp A pat1) (epp A pat2)
     end.
 
-  Lemma WT_epp : forall G D p τ,
-    Choreography.Pattern.WellTyped G D p τ ->
-    forall A,
-      Expr.Pattern.WellTyped
-        (ChorEnv.find A G) (ChorEnv.find A D) (epp A p)
-        (Typ.epp A τ).
-  Proof.
-    intros ? ? ? ? HWT.
-    induction HWT; intros B; simpl.
-    * Actor.Map.Proofs.compare B A; auto.
-      constructor.
-      + apply H. Actor.simplify.
-      + apply H0. Actor.simplify.
-    * ChorEnv.specialize_with B.
-      constructor; auto.
-      + rewrite H. auto with var_db.
-      + rewrite H0. auto with var_db.
-    * econstructor; eauto.
-  Qed.
 End Pattern.
 
-From Stdlib Require Lists.List.
-Import List.ListNotations.
-Open Scope list_scope.
-Require Import Stdlib.Structures.Equalities.
-Import Actor.Map.Tactics.
-
-
-
 Module Process.
+
+    Inductive EPP (A : Actor.t) : Choreography.t -> Process.t -> Prop :=
+    | EPPLocEq : forall B e e',
+      A = B ->
+      e = e' ->
+      EPP A (Choreography.Loc B e) (Process.Ret e')
+    | EPPLocNeq : forall B e,
+      A <> B ->
+      EPP A (Choreography.Loc B e) (Process.Ret Expr.Unit)
+    | EPPUnit : EPP A Choreography.Unit  (Process.Ret Expr.Unit)
+    | EPPPair : forall C1 C2 P1 P2,
+      EPP A C1 P1 ->
+      EPP A C2 P2 ->
+      EPP A (Choreography.Pair C1 C2) (Process.Pair P1 P2)
+    | EPPLetIn : forall p C1 C2 p' P1 P2,
+      Actor.FSet.In A (Choreography.actors C1) ->
+      p' = Pattern.epp A p ->
+      EPP A C1 P1 ->
+      EPP A C2 P2 ->
+      EPP A (Choreography.LetIn p C1 C2) (Process.LetIn p' P1 P2)
+    | EPPDelay : forall p C1 C2 P2,
+      ~ Actor.FSet.In A (Choreography.actors C1) ->
+      EPP A C2 P2 ->
+      EPP A (Choreography.LetIn p C1 C2) P2
+
+    | EPPSend : forall B1 e B2,
+      B1 = A -> B2 <> A ->
+      EPP A (Choreography.Send B1 e B2) (Process.Send e B2)
+    | EPPReceive : forall B1 e B2,
+      B1 <> A -> B2 = A ->
+      EPP A (Choreography.Send B1 e B2) (Process.Receive B1)
+    | EPPSendOther : forall B1 e B2,
+      A <> B1 -> A <> B2 ->
+      EPP A (Choreography.Send B1 e B2) (Process.Ret Expr.Unit)
+    | EPPSendSelf : forall B1 e B2,
+      B1 = A -> B2 = A ->
+      EPP A (Choreography.Send B1 e B2) (Process.Ret e)
+
+    | EPPEPRL : forall B1 B2,
+      B1 = A -> B2 <> A ->
+      EPP A (Choreography.EPR B1 B2)
+            (Process.Pair (Process.EPR B2) (Process.Ret Expr.Unit))
+    | EPPEPRR : forall B1 B2,
+      B1 <> A -> B2 = A ->
+      EPP A (Choreography.EPR B1 B2)
+            (Process.Pair (Process.Ret Expr.Unit) (Process.EPR B1))
+    | EPPEPROther : forall B1 B2,
+      B1 <> A -> B2 <> A ->
+      EPP A (Choreography.EPR B1 B2)
+            (Process.Pair (Process.Ret Expr.Unit) (Process.Ret Expr.Unit))
+
+    | EPPSendIf : forall B e C1 C2 e' tgts P1 P2,
+      A = B ->
+      e = e' ->
+      Actor.FSet.Equal tgts
+        (Actor.FSet.remove B (Actor.FSet.union
+                                (Choreography.actors C1)
+                                (Choreography.actors C2))) ->
+      EPP A C1 P1 ->
+      EPP A C2 P2 ->
+      EPP A (Choreography.If B e C1 C2) (Process.SendIf e' tgts P1 P2)
+
+    | EPPReceiveIf : forall B e C1 C2 tgts P1 P2,
+      A <> B ->
+      Actor.FSet.Equal tgts
+        (Actor.FSet.remove B (Actor.FSet.union
+                                (Choreography.actors C1)
+                                (Choreography.actors C2))) ->
+      Actor.FSet.In A tgts ->
+      EPP A C1 P1 ->
+      EPP A C2 P2 ->
+      EPP A (Choreography.If B e C1 C2) (Process.ReceiveIf B P1 P2)
+    | EPPIfOther : forall B e C1 C2 tgts P s,
+      A <> B ->
+      Actor.FSet.Equal tgts
+        (Actor.FSet.remove B (Actor.FSet.union
+                                (Choreography.actors C1)
+                                (Choreography.actors C2))) ->
+      ~ Actor.FSet.In A tgts ->
+      P = Shape.Process.unit s ->
+      Shape.Choreography.WellFormed C1 s ->
+      Shape.Choreography.WellFormed C2 s ->
+      EPP A (Choreography.If B e C1 C2) P
+    .
 
     
     Fixpoint epp (A : Actor.t) (c : Choreography.t) (s : Shape.t) : Network.Process.t :=
@@ -126,317 +173,6 @@ Module Process.
         Shape.Process.unit s
 
     end.
-
-    Lemma well_typed_unit : forall tau G D T s A,
-      Var.Map.Empty D ->
-      Var.Map.Empty T ->
-      s = Shape.Typ.shape tau ->
-      ~ Actor.FSet.In A (Choreography.Typ.actors tau) ->
-      Network.Process.WellTyped G D T (Shape.Process.unit s) (Typ.epp A tau).
-    Proof.
-      induction tau; intros ? ? ? ? ? HD HT ? Hin;
-        subst; simpl in *.
-      * Actor.simplify. constructor. constructor; auto.
-      * constructor. constructor; auto.
-      * Actor.simplify.
-        econstructor.
-        + apply IHtau1; auto with var_db.
-        + apply IHtau2; auto with var_db.
-        + Var.simplify. auto with var_db.
-        + Var.simplify. auto with var_db.
-    Qed.
-
-    Lemma project_nonparticipant_pattern_to_unit : forall p s A,
-      Shape.Pattern.WellFormed p s ->
-      ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
-      Pattern.epp A p = Shape.Pattern.unit s.
-    Proof.
-      intros ? ? ? HWF.
-      induction HWF; intros Hin; simpl in *; auto.
-      * Actor.simplify.
-      * Actor.simplify.
-        rewrite IHHWF1, IHHWF2; auto.
-    Qed.
-
-
-
-    Lemma in_typ_in_chor : forall G D T C tau A,
-    Choreography.WellTyped G D T C tau ->
-    Actor.FSet.In A (Choreography.Typ.actors tau) ->
-    Actor.FSet.In A (Choreography.Choreography.actors C).
-    Proof.
-    intros G D T C tau A HWT.
-    induction HWT; simpl; intros Hin;
-        Actor.simplify.
-    Qed.
-
-    Lemma in_typ_in_pat_iff : forall G D p tau A,
-    Choreography.Pattern.WellTyped G D p tau ->
-    Actor.FSet.In A (Choreography.Typ.actors tau)
-    <->
-    Actor.FSet.In A (Choreography.Pattern.actors p).
-    Proof.
-    intros G D p tau A HWT.
-    induction HWT; simpl; Actor.simplify.
-    Qed.
-
-
-    Lemma well_typed_not_in_empty : forall G D T C tau A,
-        Choreography.WellTyped G D T C tau ->
-        ~ Actor.FSet.In A (Choreography.actors C) ->
-        Var.Map.Empty (ChorEnv.find A D)
-        /\
-        Var.Map.Empty (ChorEnv.find A T).
-    Proof.
-        intros ? ? ? ? ? ? HWT.
-        induction HWT; intros Hin; simpl in *;
-        Actor.simplify.
-        * destruct IHHWT1 as [? ?]; auto.
-        destruct IHHWT2 as [? ?]; auto.
-        inversion H; subst; clear H (* extends *).
-
-        ChorEnv.specialize_with A.
-        split;
-            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
-                [ | eauto]);
-                split; auto.
-
-        (* WTS D2!A is empty *)
-        (* Know D2'!A is empty and D2' == D2 ++ D0*)
-        rename H7 into HD2'.
-        erewrite <- Var.Map.Proofs.partition_empty_components_iff in HD2'; eauto.
-        destruct HD2'; auto.
-
-        * split.
-        + apply H0. Actor.simplify.
-        + apply H1. Actor.simplify.
-        * ChorEnv.specialize_with A.
-        split; Var.solve.
-        * destruct IHHWT1 as [? ?]; auto.
-        destruct IHHWT2 as [? ?]; auto.
-
-        ChorEnv.specialize_with A.
-        split;
-            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
-                [ | eauto]);
-                split; auto.
-        * split.
-        + apply H0. Actor.simplify.
-        + apply H1. Actor.simplify.
-        * ChorEnv.specialize_with A.
-        split; Var.solve.
-        * destruct IHHWT1 as [? ?]; auto.
-        destruct IHHWT2 as [? ?]; auto.
-
-        ChorEnv.specialize_with A.
-        split;
-            (erewrite <- Var.Map.Proofs.partition_empty_components_iff;
-                [ | eauto]);
-                split; auto.
-        { Var.simplify. Actor.simplify. auto with var_db. }
-        { Var.simplify. Actor.simplify. auto with var_db. }
-    Qed.
-
-
-    Lemma pat_well_typed_not_in_empty : forall G D p tau A,
-        Choreography.Pattern.WellTyped G D p tau ->
-        ~ Actor.FSet.In A (Choreography.Pattern.actors p) ->
-        Var.Map.Empty (ChorEnv.find A G)
-        /\
-        Var.Map.Empty (ChorEnv.find A D).
-    Proof.
-        intros G D p tau A HWT.
-        induction HWT; intros Hin; simpl in *;
-        Actor.simplify.
-        * split.
-          + apply H. Actor.simplify.
-          + apply H0. Actor.simplify.
-        * ChorEnv.specialize_with A.
-          rewrite H, H0.
-          split; auto with var_db.
-        * apply IHHWT1 in H1.
-          apply IHHWT2 in H2.
-          destruct H1; destruct H2.
-          ChorEnv.specialize_with A.
-          Var.Map.Tactics.reflect_partition.
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A G). 
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A D).
-          Var.simplify.
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A G1). 
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A G2).
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A D1).
-          Var.Map.Tactics.rewrite_map (ChorEnv.find A D2).
-          split; Var.simplify; split; auto with var_db.
-    Qed.
-
-    Lemma WT_EPP : forall G D T C τ,
-    Choreography.WellTyped G D T C τ ->
-    forall s, s = Shape.Typ.shape τ ->
-    forall A,
-    Process.WellTyped (ChorEnv.find A G) (ChorEnv.find A D) (ChorEnv.find A T) (epp A C s) (Typ.epp A τ).
-    Proof.
-    intros G D T C τ HWT.
-    induction HWT; intros s Hs A0;
-        subst; simpl in *;
-        try discriminate.
-    * inversion H; subst; clear H. (* extends *)
-      destruct (Actor.Map.FSetProofs.in_dec A0 (Choreography.actors C1))
-        as [Hin0 | Hin0].
-      +
-        eapply Process.WTLetIn; eauto.
-        {
-            eapply IHHWT1; auto.
-            erewrite Shape.Pattern.wf_eq; eauto.
-            eapply Shape.Pattern.well_typed_well_formed; eauto.
-        }
-        {
-            econstructor; eauto.
-            { apply Pattern.WT_epp; eauto. }
-            rewrite H4. autorewrite with var_db.
-            erewrite Choreography.Pattern.find_remove_domain; eauto.
-            Var.simplify.
-            intros z.
-            Var.simplify.
-            destruct (Var.Map.find z (ChorEnv.find A0 Γ0))
-            eqn:HfindΓ0; auto.
-            destruct (Var.Map.FSetProofs.in_dec z (Var.Map.domain (ChorEnv.find A0 Γ0))) as [Hin | Hnin]; auto.
-            {
-            (* contradiction *)
-            exfalso.
-            rewrite Var.Map.Proofs.domain_In in Hin.
-            rewrite Var.Map.Properties.F.in_find_iff in Hin.
-            contradiction.
-            }
-        }
-      + ChorEnv.specialize_with A0.
-        assert (Hintau : ~ Actor.FSet.In A0 (Choreography.Typ.actors tau)).
-        {
-          intros Hin.
-          eapply in_typ_in_chor in Hin; eauto.
-        }
-        assert (HInp : ~ Actor.FSet.In A0 (Choreography.Pattern.actors p)).
-        { erewrite <- in_typ_in_pat_iff; eauto. }
-
-        eapply well_typed_not_in_empty in Hin0; eauto.
-        destruct Hin0 as [HinD HinT].
-        Var.simplify.
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D1).
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 T1).
-        Var.simplify.
-
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D).
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 T).
-
-        assert (Hp0 : Var.Map.Empty (ChorEnv.find A0 Γ0) /\ Var.Map.Empty (ChorEnv.find A0 Δ0)).
-        {
-            eapply pat_well_typed_not_in_empty; eauto.
-        }
-        destruct Hp0 as [HΓ0 HΔ0].
-
-
-        Var.simplify.
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 Δ0).
-        Var.simplify.
-        rewrite <- H3.
-        assert (HG' : Var.Map.Equal (ChorEnv.find A0 G) (ChorEnv.find A0 G')).
-        {
-          rewrite H4.
-          rewrite ChorEnv.find_concat_env.
-          erewrite Choreography.Pattern.find_remove_domain; eauto.
-          Var.simplify.
-          rewrite HΓ0.
-          rewrite HΔ0.
-          Var.simplify.
-        }
-        rewrite HG'.
-        
-        eapply IHHWT2; auto.
-      
-        
-    * (* Ret *)
-        Actor.Map.Tactics.compare A0 A; try discriminate.
-        2:{ constructor. constructor.
-        apply H0. Actor.simplify.
-        apply H1. Actor.simplify.
-        }
-        constructor; auto.
-    * repeat constructor; auto.
-        { specialize (H A0). Var.solve. }
-        { specialize (H0 A0). Var.solve. }
-    * econstructor; eauto.
-    
-    * Actor.Map.Tactics.compare A0 A;
-        Actor.Map.Tactics.compare A0 B.
-        { (* A0 = A = B *)
-        constructor; auto.
-        }
-        { (* A = A0 ≠ B *)
-        econstructor; eauto.
-        }
-        { (* A ≠ A0 = B *)
-        subst.
-        econstructor; eauto.
-        { apply H0. Actor.simplify. } 
-        { apply H1. Actor.simplify. } 
-        }
-        { (* A ≠ A0 ≠ B *)
-        repeat constructor.
-        { apply H0. Actor.simplify. } 
-        { apply H1. Actor.simplify. } 
-        }
-    * Actor.Map.Tactics.compare A0 A;
-        Actor.Map.Tactics.compare A0 B; subst;
-        try eapply Process.WTPair
-            with (Δ2 := Var.Map.empty _) 
-                (Δ1 := Var.Map.empty _)
-                (Θ2 := Var.Map.empty _)
-                (Θ1 := Var.Map.empty _);
-        repeat match goal with
-        | [ |- Process.WellTyped _ _ _ _ _ ] =>
-            constructor; Var.solve
-        | [ |- Expr.WellTyped _ _ _ _ _ ] =>
-            constructor; Var.solve
-        | [ H : ChorEnv.Empty ?M
-            |- Var.Map.Partition (ChorEnv.find ?X ?M) _ _ ] =>
-            rewrite (H X); auto with var_db
-        end.
-
-    * (* IF *)
-        ChorEnv.specialize_partition A0.
-        Actor.Map.Tactics.compare A0 A.
-        { (* A0 = A *)
-        econstructor; eauto;
-            ChorEnv.simplify.
-        }
-        (* A0 <> A *)
-        unfold Actor.Map.singleton in *.
-        ChorEnv.simplify.
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 D).
-        Var.Map.Tactics.rewrite_map (ChorEnv.find A0 T).
-        destruct (Actor.Map.FSetProofs.in_dec A0 (Actor.FSet.remove A (Actor.FSet.union (Choreography.actors C1) (Choreography.actors C2))))
-        as [Hin | Hin].
-        { (* in *)
-        econstructor; eauto.
-        }
-        {
-          assert (Hin1 : ~ Actor.Map.S.In A0 (Choreography.actors C1)).
-          { intros Hin0. apply Hin. Actor.simplify. }
-          assert (Hin2 : ~ Actor.Map.S.In A0 (Choreography.actors C2)).
-          { intros Hin0. apply Hin. Actor.simplify. }
-          clear Hin.
-          assert (Hctx : Var.Map.Empty (ChorEnv.find A0 D') /\ Var.Map.Empty (ChorEnv.find A0 T')).
-          {
-            eapply well_typed_not_in_empty; eauto.
-          }
-          destruct Hctx as [HD' HT'].
-          
-          eapply well_typed_unit; auto.
-          { 
-            intros Hin.
-            eapply in_typ_in_chor in Hin; eauto.
-          }
-        }
-    Qed.
 
 End Process.
 
@@ -509,16 +245,5 @@ Module Label.
             else None
 
         end.
-
-    Lemma epp_nonempty_in : forall D0 T cfg T' cfg' l,
-      EPP.Label.epp D0 T cfg T' cfg' l <> None ->
-      Actor.FSet.In D0 (Choreography.Label.actors l).
-    Proof.
-      intros; destruct l; simpl in *;
-        Actor.simplify.
-      destruct (Actor.Map.FSetProofs.in_dec D0 t0) as [Hin | Hin]; 
-        try contradiction.
-      right; auto.
-    Qed.
 
 End Label.
