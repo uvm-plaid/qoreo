@@ -205,6 +205,50 @@ Module Label.
         | (q1,q2,_,_) => (q1,q2)
         end.
 
+    Inductive EPP A T ρ T' ρ' : Choreography.Label.t -> Process.Label.t -> Prop :=
+    | EPPLoc : forall Θ Θ',
+      Var.Map.Equal (ChorEnv.find A T) Θ ->
+      ChorEnv.Equal T' (Actor.Map.add A Θ' T) ->
+      EPP A T ρ T' ρ' 
+        (Choreography.Label.Loc A)
+        (Process.Label.Internal Θ ρ Θ' ρ')
+    | EPPSend : forall e B,
+      A <> B ->
+      ρ = ρ' ->
+      ChorEnv.Equal T T' ->
+      EPP A T ρ T' ρ'
+        (Choreography.Label.Send A e B)
+        (Process.Label.Send e B)
+    | EPPReceive : forall e B,
+      A <> B ->
+      EPP A T ρ T' ρ'
+        (Choreography.Label.Send B e A)
+        (Process.Label.Receive B e)
+    | EPPEPRL : forall B q1 q2,
+      A <> B ->
+      find_epr_refs A B T ρ T' ρ' = (q1, q2) ->
+      EPP A T ρ T' ρ'
+        (Choreography.Label.EPR A B)
+        (Process.Label.EPR B q1)
+    | EPPEPRR : forall B q1 q2,
+      A <> B ->
+      find_epr_refs A B T ρ T' ρ' = (q1, q2) ->
+      EPP A T ρ T' ρ'
+        (Choreography.Label.EPR B A)
+        (Process.Label.EPR B q2)
+    | EPPSendIf : forall b tgts,
+      EPP A T ρ T' ρ'
+        (Choreography.Label.If A b tgts)
+        (Process.Label.SendIf b tgts)
+    | EPPReceiveIf : forall B b tgts,
+      A <> B ->
+      Actor.FSet.In A tgts ->
+      EPP A T ρ T' ρ'
+        (Choreography.Label.If A b tgts)
+        (Process.Label.ReceiveIf b B)
+    .
+
+    
     Definition epp A T ρ T' ρ' (l : Choreography.Label.t) : option Process.Label.t :=
       (* find q1 and q2 as the difference between T and T' *)
       match l with

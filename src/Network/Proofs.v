@@ -29,6 +29,15 @@ Import Actor.Map.Tactics.
 
 Import Network.EPP.Network.
 
+Lemma unit_expr_step_contradiction : forall s e T cfg e' T' cfg',
+  Process.Ret e = Shape.Process.unit s ->
+  ~ Expr.step e T cfg e' T' cfg'.
+Proof.
+  induction s; simpl; intros;
+    inversion H; subst; auto.
+  * inversion 1.
+  * inversion 1.
+Qed.
 
 Ltac inversion_step :=
   repeat match goal with
@@ -36,6 +45,10 @@ Ltac inversion_step :=
     inversion H; subst; clear H
   | [ H : Expr.step Expr.Unit _ _ _ _ _ |- _ ] =>
     inversion H
+  | [ H : Process.Ret ?e = Shape.Process.unit ?s,
+      Hstep : Expr.step ?e _ _ _ _ _ |- _ ] =>
+      apply (unit_expr_step_contradiction s e _ _ _ _ _ H) in Hstep;
+      contradiction
   end.
 
 Lemma equal_ret_inversion : forall e P,
