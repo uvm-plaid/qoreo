@@ -114,7 +114,7 @@ Module Process.
 
   Fixpoint unit (s : t) : Process.t :=
     match s with
-    | Loc _ | Unit => Process.Ret Expr.Unit
+    | Loc _ | Unit => Process.Unit
     | Pair s1 s2 => Process.Pair (unit s1) (unit s2)
     end.
 

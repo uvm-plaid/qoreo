@@ -238,7 +238,7 @@ Module EpsilonStep.
 
 
   #[global] Instance epsilon_step_Proper :
-    Proper (Network.Process.Equal ==> Process.Label.Epsilon ==> Network.Process.Equal ==> iff) EpsilonStep.t.
+    Proper (Network.Process.Equal ==> Process.Label.Equiv ==> Network.Process.Equal ==> iff) EpsilonStep.t.
   Proof.
     intros P1 P1' H1 l l' Hl P2 P2' H2.
     split; inversion 1.
@@ -317,7 +317,7 @@ Module EpsilonStep.
     Network.Process.Epsilon P1 P1' ->
     EpsilonStep.t P1' l1 P2' ->
     Network.Process.Epsilon P2 P2' ->
-    Process.Label.Epsilon l1 l2 ->
+    Process.Label.Equiv l1 l2 ->
     EpsilonStep.t P1 l2 P2.
   Proof.
     intros ? ? ? ? ? ? H1 Hstep H2 Hl.

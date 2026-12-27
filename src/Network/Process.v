@@ -15,6 +15,7 @@ Import Actor.Map.Tactics.
 Inductive t : Type :=
 | LetIn : Expr.Pattern.t -> t -> t -> t
 | Ret : Expr.t -> t
+| Unit : t
 | Pair : t -> t -> t
 | Send : Expr.t -> Actor.t -> t
 | Receive : Actor.t -> t
@@ -28,6 +29,7 @@ Fixpoint subst (σ : Var.Map.t Expr.t) (P : t) : t :=
       LetIn p (subst σ P1)
         (subst (Var.Map.setminus (Expr.Pattern.vars p) σ) P2)
   | Ret e => Ret (Expr.Substitution.subst σ e)
+  | Unit => Unit
   | Pair P1 P2 => Pair (subst σ P1) (subst σ P2)
   | Send e B => Send (Expr.Substitution.subst σ e) B
   | Receive B => Receive B
@@ -50,6 +52,11 @@ Inductive WellTyped :
 | WTRet : forall Γ Δ Θ e τ,
     Expr.WellTyped Γ Δ Θ e τ ->
     WellTyped Γ Δ Θ (Ret e) τ
+| WTUnit : forall Γ Δ Θ,
+    Var.Map.Empty Γ ->
+    Var.Map.Empty Δ ->
+    Var.Map.Empty Θ ->
+    WellTyped Γ Δ Θ Unit Expr.Typ.Unit
 | WTPair : forall Δ1 Δ2 Θ1 Θ2 Γ Δ Θ C1 C2 τ1 τ2,
     WellTyped Γ Δ1 Θ1 C1 τ1 ->
     WellTyped Γ Δ2 Θ2 C2 τ2 ->
@@ -133,6 +140,8 @@ Module Cong.
   | CRet : forall e1 e2,
       e1 = e2 ->
       t R (Process.Ret e1) (Process.Ret e2)
+  | CUnit :
+      t R Process.Unit Process.Unit
   | CPair : forall P1 P1' P2 P2',
       t R P1 P1' ->
       t R P2 P2' ->
@@ -279,22 +288,24 @@ Definition Equal : Process.t -> Process.t -> Prop :=
 Inductive EpsilonR : Process.t -> Process.t -> Prop :=
 | LetUnit : forall P,
     EpsilonR
-      (Process.LetIn Expr.Pattern.Unit
-        (Process.Ret Expr.Unit) P) P
+      (Process.LetIn Expr.Pattern.Unit Unit P) P
 | LetPair : forall p1 p2 P1 P2 P,
     EpsilonR
       (Process.LetIn (Expr.Pattern.Pair p1 p2)
         (Process.Pair P1 P2) P)
       (Process.LetIn p1 P1 (Process.LetIn p2 P2 P))
-| LetPairRet : forall p1 p2 e1 e2 P,
+(*| LetPairRet : forall p1 p2 e1 e2 P,
     EpsilonR
       (Process.LetIn (Expr.Pattern.Pair p1 p2)
         (Ret (Expr.Pair e1 e2)) P)
       (Process.LetIn p1 (Ret e1)(Process.LetIn p2 (Ret e2) P))
-| PairR : forall e1 e2,
+      *)
+(*| PairR : forall e1 e2,
     EpsilonR
       (Process.Pair (Process.Ret e1) (Process.Ret e2))
       (Process.Ret (Expr.Pair e1 e2)).
+      *)
+.
 
 Definition Epsilon : Process.t -> Process.t -> Prop :=
   Cong.Closure EpsilonR.
@@ -330,6 +341,15 @@ Definition Epsilon : Process.t -> Process.t -> Prop :=
     * eapply Cong.CTrans; eauto.
       apply equal_implies_epsilon'; auto.
   Qed.
+
+  (*
+  #[global] Instance EpsilonREquiv :
+    Proper (Equal ==> Equal ==> iff) EpsilonR.
+  Proof.
+    intros P1 P1' H1 P2 P2' H2.
+    split; inversion 1; subst.
+    * inversion H1; subst; clear H1.
+*)
 
 
   #[global] Instance substProper_eq :
@@ -427,43 +447,46 @@ Module Label.
   Inductive t :=
   | Internal : Var.Map.t nat -> Config.t -> 
                Var.Map.t nat -> Config.t -> t
+  | Epsilon : t
   | Send : Expr.t -> Actor.t -> t
   | Receive : Actor.t -> Expr.t -> t
   | EPR  : Actor.t -> nat -> t
   | SendIf : bool -> Actor.FSet.t -> t
   | ReceiveIf : bool -> Actor.t -> t.
 
-  Inductive Epsilon : t -> t -> Prop :=
-  | InternalEpsilon : forall T1 T1' T2 T2' cfg1 cfg2,
+  Inductive Equiv : t -> t -> Prop :=
+  | InternalEquiv : forall T1 T1' T2 T2' cfg1 cfg2,
     Var.Map.Equal T1 T1' ->
     Var.Map.Equal T2 T2' ->
-    Epsilon (Internal T1 cfg1 T2 cfg2) (Internal T1' cfg1 T2' cfg2)
-  | SendEpsilon : forall e A,
-    Epsilon (Send e A) (Send e A)
-  | ReceiveEpsilon : forall A e,
-    Epsilon (Receive A e) (Receive A e)
-  | EPREpsilon : forall A q,
-    Epsilon (EPR A q) (EPR A q)
-  | SendIfEpsilon : forall b tgt1 tgt2,
+    Equiv (Internal T1 cfg1 T2 cfg2) (Internal T1' cfg1 T2' cfg2)
+  | EpsilonEquiv : Equiv Epsilon Epsilon
+  | SendEquiv : forall e A,
+    Equiv (Send e A) (Send e A)
+  | ReceiveEquiv : forall A e,
+    Equiv (Receive A e) (Receive A e)
+  | EPREquiv : forall A q,
+    Equiv (EPR A q) (EPR A q)
+  | SendIfEquiv : forall b tgt1 tgt2,
     Actor.FSet.Equal tgt1 tgt2 ->
-    Epsilon (SendIf b tgt1) (SendIf b tgt2)
-  | ReceiveIfEpsilon :forall b A,
-    Epsilon (ReceiveIf b A) (ReceiveIf b A).
+    Equiv (SendIf b tgt1) (SendIf b tgt2)
+  | ReceiveIfEquiv :forall b A,
+    Equiv (ReceiveIf b A) (ReceiveIf b A).
 
-  #[global] Instance InternalProper : Proper (Var.Map.Equal ==> eq ==> Var.Map.Equal ==> eq ==> Epsilon) Internal.
+  #[global] Instance InternalProper : Proper (Var.Map.Equal ==> eq ==> Var.Map.Equal ==> eq ==> Equiv) Internal.
   intros T1 T1' HT1 ? cfg1 ? T2 T2' HT2 ? cfg2 ?; subst.
   constructor; auto.
   Qed.
 
-  #[global] Instance SendIfProper : Proper (eq ==> Actor.FSet.Equal ==> Epsilon) SendIf.
+  #[global] Instance SendIfProper : Proper (eq ==> Actor.FSet.Equal ==> Equiv) SendIf.
   intros ? ? ? T1 T2 HT; subst.
   constructor; auto.
   Qed.
 
-  #[global] Instance EpsilonEpsilonalence : Equivalence Epsilon.
+  #[global] Instance EquivEquivalence : Equivalence Equiv.
   Proof.
     split.
-    * intros l. induction l; constructor; 
+    * intros l. induction l;
+      constructor; 
       try reflexivity.
     * intros l1 l2 Hequiv.
       induction Hequiv; constructor; auto;
@@ -507,6 +530,10 @@ End Label.
       step (LetIn p (Ret v) P2)
            (Label.Internal T cfg T' cfg')
            P2'
+
+    | Eps : forall P1 P2,
+      EpsilonR P1 P2 ->
+      step P1 Label.Epsilon P2
 
     | PairC1 : forall P1 P2 l P1' P2',
       step P1 l P1' ->
@@ -614,7 +641,7 @@ End Label.
 
   Lemma step_proper_label : forall P l P' l',
     Process.step P l P' ->
-    Label.Epsilon l l' ->
+    Label.Equiv l l' ->
     Process.step P l' P'.
   Proof.
     intros P l P' l' Hstep.
@@ -622,7 +649,7 @@ End Label.
     induction Hstep; intros l' Hl;
       subst;
       try match goal with
-      | [ Hl : Label.Epsilon (_ _) _ |- _ ] =>
+      | [ Hl : Label.Equiv (_ _) _ |- _ ] =>
         inversion Hl; subst; clear Hl
       end;
       try (constructor; auto; fail).
@@ -633,6 +660,8 @@ End Label.
       apply LetInB; auto.
       Var.Map.Tactics.subst_map; auto.
       reflexivity.
+    * inversion Hl; subst; clear Hl.
+      constructor; auto.
     * constructor; auto.
       Var.Map.Tactics.subst_map; auto.
       reflexivity.
@@ -665,6 +694,9 @@ End Label.
       rewrite H0.
       f_equiv.
       apply Cong.CBase; auto.
+    * constructor; auto.
+      admit (* adjust *).
+
 
     *
       econstructor; eauto.
@@ -685,7 +717,7 @@ End Label.
     * econstructor; eauto.
       rewrite H.
       destruct b; apply Cong.CBase; auto. 
-  Qed.
+  Admitted.
 
   Lemma step_equal_l : forall P l P',
     Process.step P l P' ->
@@ -720,6 +752,9 @@ End Label.
       rewrite  <- H0. symmetry.
       apply Cong.CBase; auto.
 
+    * constructor; auto.
+      (* congruence of EpsilonR *) admit.
+
 
     * econstructor; eauto.
       rewrite H. apply Cong.CBase; auto.
@@ -737,7 +772,7 @@ End Label.
     * econstructor; eauto.
       rewrite <- H.
       symmetry; apply Cong.CBase; auto.
-  Qed.
+  Admitted.
 
 
   Lemma step_equal_r : forall P l P',
@@ -753,7 +788,7 @@ End Label.
     * apply IHHP'. eapply step_cong_r; eauto.
   Qed.
  
-  Global Instance stepProper : Proper (Equal ==> Label.Epsilon ==> Equal ==> iff) step.
+  Global Instance stepProper : Proper (Equal ==> Label.Equiv ==> Equal ==> iff) step.
   Proof.
     intros ? P ? l1 l2 Hl ? P' ?;
       subst.
@@ -884,16 +919,21 @@ Module Confluence.
   Admitted.
   *)
 
+  Lemma cong_unit_inversion : forall P',
+    Cong.t EpsilonR Unit P' ->
+    P' = Unit.
+  Admitted.
+
   Lemma cong_LetIn_unit_inversion : forall P P',
-    Cong.t EpsilonR (LetIn Expr.Pattern.Unit (Ret Expr.Unit) P) P' ->
+    Cong.t EpsilonR (LetIn Expr.Pattern.Unit Unit P) P' ->
     P' = P \/
-    (exists P0, P' = LetIn Expr.Pattern.Unit (Ret Expr.Unit) P0
+    (exists P0, P' = LetIn Expr.Pattern.Unit Unit P0
                 /\ Cong.t EpsilonR P P0
     ).
   Proof.
     intros.
     dependent induction H.
-    * apply cong_ret_inversion in H0; subst.
+    * apply cong_unit_inversion in H0; subst.
       right.
       exists P2'. split; auto.
     * inversion H; subst; clear H.
@@ -903,15 +943,18 @@ Module Confluence.
 
   Lemma cong_LetIn_pair_inversion : forall p1 p2 P1 P2 P P',
     Cong.t EpsilonR (LetIn (Expr.Pattern.Pair p1 p2) (Pair P1 P2) P) P' ->
+
+
     (P' = LetIn p1 P1 (LetIn p2 P2 P))
     \/
+    (*
     (exists e1 e2 P0,
       P' = (LetIn (Expr.Pattern.Pair p1 p2) (Ret (Expr.Pair e1 e2)) P0)
       /\ P1 = Ret e1
       /\ P2 = Ret e2
       /\ Cong.t EpsilonR P P0
     )
-    \/
+    \/ *)
     (exists P0 P1' P2',
       P' = (LetIn (Expr.Pattern.Pair p1 p2) (Pair P1' P2') P0)
       /\ Cong.t EpsilonR P1 P1'
@@ -922,14 +965,14 @@ Module Confluence.
     intros.
     dependent induction H.
     * inversion H0; subst; clear H0.
-      + right. right.
+      + right.
         do 3 eexists.
         split; [reflexivity | ].
         repeat split; auto.
       + inversion H; subst; clear H.
-        right. left.
+        (*right. left.
         eexists; eexists; eexists; split; try reflexivity.
-        repeat split; auto.
+        repeat split; auto.*)
     * inversion H; subst; clear H.
       left; auto.
   Qed. 
@@ -950,7 +993,7 @@ Module Confluence.
       right. eexists. split; [reflexivity | ].
       auto.
     * inversion H; subst; clear H.
-      left. auto.
+      (*left. auto.*)
   Qed.
 
   Lemma SendIf_cong_L : forall R b tgt P1 P1' P2,
@@ -1114,9 +1157,9 @@ Module Confluence.
           split; auto.
           { constructor; auto. constructor. }
         + apply cong_LetIn_pair_inversion in H2.
-          destruct H2 as [? | [H2 | H2]].
+          destruct H2 as [? |  H2].
           - subst. eexists; split; reflexivity.
-          - destruct H2 as [? [? [? [? [? [? H2]]]]]];
+          (*- destruct H2 as [? [? [? [? [? [? H2]]]]]];
               subst.
             exists (LetIn p1 (Ret x) (LetIn p2 (Ret x0) x1)).
             split.
@@ -1127,7 +1170,7 @@ Module Confluence.
             {
               apply Cong.BaseCong.
               apply LetPairRet.
-            }
+            }*)
           - destruct H2 as [P2' [P0' [P3' [? [H0 [H3 H2]]]]]];
               subst.
             (* RHS: let (p1,p2) = (P0',P3') in P2'
@@ -1149,7 +1192,7 @@ Module Confluence.
               apply Cong.BaseCong.
               constructor.
             }
-
+(*
         + apply cong_LetIn_ret_pair_inversion in H2.
           destruct H2 as [? | [P02' [? H2]]];
             subst.
@@ -1164,12 +1207,13 @@ Module Confluence.
             apply Cong.BaseCong.
             constructor.
           }
+            *)
       }
 
       inversion H2; subst; clear H2.
       2:{
         inversion H; subst; clear H.
-        + apply cong_ret_inversion in H6; subst.
+        + apply cong_unit_inversion in H6; subst.
           exists P2'. split; [ | auto ].
           { repeat constructor. }
         + inversion H6; subst; clear H6.
@@ -1181,14 +1225,15 @@ Module Confluence.
           }
           {
             inversion H; subst; clear H.
-            exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
+            (*exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
             { apply Cong.BaseCong. constructor. }
             { constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
-            }
+            }*)
           }
 
+        (*
         + apply cong_ret_inversion in H6; subst.
           exists (LetIn p1 (Ret e1) (LetIn p0 (Ret e2) P2')).
             split.
@@ -1196,6 +1241,7 @@ Module Confluence.
             { constructor; auto; try reflexivity.
               constructor; auto; try reflexivity.
             }
+              *)
 
       }
 
@@ -1211,25 +1257,30 @@ Module Confluence.
     * apply cong_ret_inversion in H1; subst.
       apply cong_ret_inversion in H2; subst.
       eexists; split; reflexivity.
+    * apply cong_unit_inversion in H1; subst.
+      apply cong_unit_inversion in H2; subst.
+      eexists; split; reflexivity. 
     * inversion H1; subst; clear H1.
       2:{
         inversion H; subst; clear H.
-        inversion H2; subst; clear H2.
+        (*inversion H2; subst; clear H2.
         2:{ inversion H; subst. eexists; split; reflexivity. }
         apply cong_ret_inversion in H1; subst.  
         apply cong_ret_inversion in H4; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
         { constructor. constructor. }
+         *)
       }
       inversion H2; subst; clear H2.
       2:{
         inversion H; subst; clear H.
-        apply cong_ret_inversion in H3; subst.  
+        (*apply cong_ret_inversion in H3; subst.  
         apply cong_ret_inversion in H5; subst.
         exists (Ret (Expr.Pair e1 e2)).
         split; try reflexivity.
         { constructor. constructor. }
+         *)
       }
       destruct (IHP1 P1' P1'0) as [P01 [HP01 HP01']]; auto.
       destruct (IHP2 P2' P2'0) as [P02 [HP02 HP02']]; auto.

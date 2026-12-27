@@ -40,8 +40,8 @@ Module Process.
       EPP A (Choreography.Loc B e) (Process.Ret e')
     | EPPLocNeq : forall B e,
       A <> B ->
-      EPP A (Choreography.Loc B e) (Process.Ret Expr.Unit)
-    | EPPUnit : EPP A Choreography.Unit  (Process.Ret Expr.Unit)
+      EPP A (Choreography.Loc B e) Process.Unit
+    | EPPUnit : EPP A Choreography.Unit Process.Unit
     | EPPPair : forall C1 C2 P1 P2,
       EPP A C1 P1 ->
       EPP A C2 P2 ->
@@ -65,7 +65,7 @@ Module Process.
       EPP A (Choreography.Send B1 e B2) (Process.Receive B1)
     | EPPSendOther : forall B1 e B2,
       A <> B1 -> A <> B2 ->
-      EPP A (Choreography.Send B1 e B2) (Process.Ret Expr.Unit)
+      EPP A (Choreography.Send B1 e B2) Process.Unit
     | EPPSendSelf : forall B1 e B2,
       B1 = A -> B2 = A ->
       EPP A (Choreography.Send B1 e B2) (Process.Ret e)
@@ -73,15 +73,15 @@ Module Process.
     | EPPEPRL : forall B1 B2,
       B1 = A -> B2 <> A ->
       EPP A (Choreography.EPR B1 B2)
-            (Process.Pair (Process.EPR B2) (Process.Ret Expr.Unit))
+            (Process.Pair (Process.EPR B2) Process.Unit)
     | EPPEPRR : forall B1 B2,
       B1 <> A -> B2 = A ->
       EPP A (Choreography.EPR B1 B2)
-            (Process.Pair (Process.Ret Expr.Unit) (Process.EPR B1))
+            (Process.Pair Process.Unit (Process.EPR B1))
     | EPPEPROther : forall B1 B2,
       B1 <> A -> B2 <> A ->
       EPP A (Choreography.EPR B1 B2)
-            (Process.Pair (Process.Ret Expr.Unit) (Process.Ret Expr.Unit))
+            (Process.Pair Process.Unit Process.Unit)
 
     | EPPSendIf : forall B e C1 C2 e' tgts P1 P2,
       A = B ->
@@ -124,15 +124,15 @@ Module Process.
     | Choreography.Loc B e =>
         if Actor.eq_dec A B
         then Process.Ret e
-        else Process.Ret Expr.Unit
+        else Process.Unit
 
-    | Choreography.Unit => Process.Ret Expr.Unit
+    | Choreography.Unit => Process.Unit
 
     | Choreography.Pair C1 C2 =>
         match s with
         | Shape.Pair s1 s2 =>
             Process.Pair (epp A C1 s1) (epp A C2 s2)
-        | _ => (* not well-typed *) Process.Ret Expr.Unit 
+        | _ => (* not well-typed *) Process.Unit
         end
 
     | Choreography.LetIn p C1 C2 =>
@@ -149,7 +149,7 @@ Module Process.
         else Process.Send e B2
         else if Actor.eq_dec A B2
         then Process.Receive B1
-        else Process.Ret Expr.Unit
+        else Process.Unit
 
     | Choreography.EPR B1 B2 =>
         if Actor.eq_dec A B1
@@ -158,10 +158,10 @@ Module Process.
             (Expr.Unitary Config.Unitary.CNOT
                 (Expr.Pair (Expr.Unitary Config.Unitary.H (Expr.New (Expr.Bit false)))
                     (Expr.New (Expr.Bit false))))
-        else Process.Pair (Process.EPR B2) (Process.Ret Expr.Unit)
+        else Process.Pair (Process.EPR B2) (Process.Unit)
         else if Actor.eq_dec A B2
-        then Process.Pair (Process.Ret Expr.Unit) (Process.EPR B1)
-        else Process.Pair (Process.Ret Expr.Unit) (Process.Ret Expr.Unit)
+        then Process.Pair (Process.Unit) (Process.EPR B1)
+        else Process.Pair (Process.Unit) (Process.Unit)
 
     | Choreography.If B e C1 C2 =>
         let tgts := Actor.FSet.remove B (Actor.FSet.union (Choreography.actors C1) (Choreography.actors C2)) in
