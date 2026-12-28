@@ -2,6 +2,7 @@ From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
 From Qoreo.Network Require Import Network Shape EPP Proofs.
+From Qoreo.Network Require ProcessProofs.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -54,8 +55,8 @@ Module Process.
     Proof.
       induction tau; intros ? ? ? ? ? HD HT ? Hin;
         subst; simpl in *.
-      * Actor.simplify. constructor. constructor; auto.
-      * constructor. constructor; auto.
+      * Actor.simplify. constructor; auto.
+      * constructor; auto.
       * Actor.simplify.
         econstructor.
         + apply IHtau1; auto with var_db.
@@ -272,10 +273,9 @@ Module Process.
 
         eapply IHHWT2; auto.
 
-
     * (* Ret *)
         Actor.Map.Tactics.compare A0 A; try discriminate.
-        2:{ constructor. constructor.
+        2:{ constructor; auto.
         apply H0. Actor.simplify.
         apply H1. Actor.simplify.
         }
@@ -409,14 +409,11 @@ Hint Constructors EPP.Process.EPP : epp_db.
     Proof.
       intros ? ? ? HP1.
       induction HP1; intros ? HP2; subst;
-        try (inversion_eq; auto with epp_db; fail).
-      * inversion_eq.
-        econstructor; eauto.
+        ProcessProofs.inversion_eq; auto with epp_db.
+      * econstructor; eauto.
         rewrite H0. auto.
-      * inversion_eq.
-        econstructor; eauto.
-      * inversion_eq.
-        econstructor; eauto.
+      * econstructor; eauto.
+      * econstructor; eauto.
     Qed. 
 
     #[global] Instance EPPProper :
@@ -435,10 +432,10 @@ Hint Constructors EPP.Process.EPP : epp_db.
     Proof.
       induction C; intros ? ? ? HWF HP; simpl in *;
         inversion HWF; subst; clear HWF;
-        inversion_eq.
+        ProcessProofs.inversion_eq.
       * rewrite <- HP.
         Actor.Map.Tactics.compare_in_next.
-        + inversion_eq.
+        + ProcessProofs.inversion_eq.
           constructor; auto.
           { eapply IHC1; eauto.
             f_equiv.
@@ -447,11 +444,11 @@ Hint Constructors EPP.Process.EPP : epp_db.
           { eapply IHC2; eauto. reflexivity. }
         + apply Process.EPPDelay; auto.
           eapply IHC2; eauto. reflexivity.
-      * Actor.simplify; inversion_eq; auto with epp_db.
+      * Actor.simplify; ProcessProofs.inversion_eq; auto with epp_db.
       * auto with epp_db.
       * constructor; eauto with epp_db.
-      * Actor.simplify; inversion_eq; auto with epp_db.
-      * Actor.simplify; inversion_eq; auto with epp_db.
+      * Actor.simplify; ProcessProofs.inversion_eq; auto with epp_db.
+      * Actor.simplify; ProcessProofs.inversion_eq; auto with epp_db.
       * rewrite <- HP; clear HP.
         Actor.simplify;
         try Actor.Map.Tactics.compare_in_next.

@@ -2,6 +2,7 @@ From Qoreo.Base Require Var Actor Config ChorEnv.
 From Qoreo.Expr Require Expr BaseProofs.
 From Qoreo.Choreography Require Choreography.
 From Qoreo.Network Require Import Network EPP EPPProofs Proofs Shape.
+From Qoreo.Network Require ProcessProofs.
 
 From Stdlib Require Import Structures.Equalities.
 From Stdlib Require Import Program.Equality.
@@ -150,6 +151,7 @@ Qed.
 
 (* this is epsilon not equal because of
   (Ret v1, Ret v2) -eps-> Ret (v1,v2) *)
+(*
 Lemma epp_value : forall V,
   Choreography.Val V ->
   forall B s, Shape.Choreography.WellFormed V s ->
@@ -176,8 +178,12 @@ Proof.
     { rewrite IHV1, IHV2. apply Process.epsilon_of_R. constructor. }
     { constructor; auto. }
 Qed.
-
-
+*)
+Lemma epp_value : forall V,
+  Choreography.Val V ->
+  forall B s, Shape.Choreography.WellFormed V s ->
+  Process.Val (EPP.Process.epp B V s).
+Admitted.
 
 (***********************************)
 (* Lemmas about choreographic step *)
@@ -248,11 +254,11 @@ Module EpsilonStep.
             (tgt := tgt);
         auto.
       + transitivity P1; auto.
-        apply Process.equal_implies_epsilon.
+        apply ProcessProofs.equal_implies_epsilon.
         symmetry; auto.
       + rewrite <- Hl. auto.
       + transitivity P2; auto. 
-        apply Process.equal_implies_epsilon.
+        apply ProcessProofs.equal_implies_epsilon.
         symmetry; auto.
     * apply epsilon_step
        with (pre_step := pre_step)
@@ -260,10 +266,10 @@ Module EpsilonStep.
             (tgt := tgt);
         auto.
       + transitivity P1'; auto.
-        apply Process.equal_implies_epsilon; auto.
+        apply ProcessProofs.equal_implies_epsilon; auto.
       + rewrite Hl. auto.
       + transitivity P2'; auto. 
-        apply Process.equal_implies_epsilon; auto.
+        apply ProcessProofs.equal_implies_epsilon; auto.
   Qed.
 
 
@@ -301,7 +307,7 @@ Module EpsilonStep.
     * intros [? ? ? ? ? ? ?].
       (* P2 -eps-> P2' *)
       (* P2 -eps-> tgt *)
-      edestruct (Process.Confluence.epsilon_confluent P2 P2')
+      edestruct (ProcessProofs.Confluence.epsilon_confluent P2 P2')
         as [P0 [HP2' Htgt]];
         eauto.
       apply epsilon_step with
@@ -354,7 +360,7 @@ Module EpsilonStep.
     * symmetry in HP2.
       f_equiv; auto.
     * symmetry in HP2.
-      apply Process.equal_implies_epsilon in HP2.
+      apply ProcessProofs.equal_implies_epsilon in HP2.
       rewrite HP2.
       rewrite H1'.
       reflexivity.
@@ -444,35 +450,35 @@ Module EpsilonStep.
     * f_equiv. rewrite H0'; reflexivity.
     * rewrite H0''.
       symmetry in HP2. 
-      apply Process.equal_implies_epsilon in HP2.
+      apply ProcessProofs.equal_implies_epsilon in HP2.
       rewrite HP2.
       reflexivity.
   Qed.
 
-  Lemma pair_C2 : forall P1 P2 l P1' P2' v,
+  Lemma pair_C2 : forall P1 P2 l P1' P2',
       EpsilonStep.t P2 l P2' ->
-      Expr.Val v ->
-      Network.Process.Epsilon P1 (Network.Process.Ret v) ->
-      Network.Process.Epsilon P1' (Network.Process.Ret v) ->
+      Process.Val P1 ->
+      Process.Equal P1 P1' ->
       EpsilonStep.t (Network.Process.Pair P1 P2)
                   l
                   (Network.Process.Pair P1' P2').
   Proof.
-    intros P1 P2 l P1' P2' v Hstep Hv HP1 HP2.
+    intros P1 P2 l P1' P2' Hstep HP1 HP2.
     destruct Hstep as [P0 P0' P0'' H0 Hstep0 H0' H0''].
-    
+    rewrite HP2.
+
     apply epsilon_step with
-          (pre_step := Network.Process.Pair (Network.Process.Ret v) P0)
-          (post_step := Network.Process.Pair (Network.Process.Ret v) P0')
-          (tgt := Network.Process.Pair (Network.Process.Ret v) P0'');
+          (pre_step := (Network.Process.Pair P1' P0))
+          (post_step := (Network.Process.Pair P1' P0'))
+          (tgt := (Network.Process.Pair P1' P0''));
         auto.
 
-    * rewrite HP1. rewrite H0. reflexivity.
-    * apply Network.Process.PairC2; auto.
+    * rewrite H0. reflexivity.
+    * apply Process.PairC2; auto. rewrite <- HP2; auto.
+      reflexivity.
     * rewrite H0'. reflexivity. 
     * rewrite H0''.
       f_equiv.
-      auto.
   Qed.
 
   Lemma step_label_subset : forall C T cfg l C' T' cfg',
@@ -563,7 +569,7 @@ Module EpsilonStep.
           }
           (* Must be the case that C1 -eps-> unit *)
           rewrite epsilon_step_right; eauto.
-          apply Process.equal_implies_epsilon.
+          apply ProcessProofs.equal_implies_epsilon.
           apply epp_not_in; eauto.
           
     * inversion H6; subst; clear H6.
@@ -602,11 +608,15 @@ Module EpsilonStep.
     * apply EpsilonStep.pair_C1; try reflexivity.
       eapply IHHstep; eauto.
 
-    * (* Because C1 is a value, [C1]_A = Ret v1 for a value v1. *) 
+    * eapply EpsilonStep.pair_C2; auto; try reflexivity.
+      apply epp_value; auto.
+
+    (** (* Because C1 is a value, [C1]_A = Ret v1 for a value v1. *) 
       rename H2 into HWF1, H4 into HWF2.
       apply epp_value with (B := D0) in HWF1; auto.
       destruct HWF1 as [v [Hv Hval]].
       eapply EpsilonStep.pair_C2; eauto.
+      *)
 
     * Actor.simplify.
       + (* D0 = B *) 
@@ -746,7 +756,7 @@ Module EpsilonStep.
               eauto.
           }
           {
-            apply Process.equal_implies_epsilon.
+            apply ProcessProofs.equal_implies_epsilon.
             apply epp_not_in; eauto.
             eapply Shape.Choreography.wf_preservation;
                 eauto.
@@ -763,10 +773,10 @@ Module EpsilonStep.
     * Actor.simplify.
       inversion H8; subst; clear H8.
       compare_in_next; Actor.simplify; subst; try contradiction.
-      eapply Process.equal_implies_epsilon.
+      eapply ProcessProofs.equal_implies_epsilon.
       erewrite epp_subst; eauto.
       ChorEnv.simplify.
-      rewrite Process.subst_Empty; auto.
+      rewrite ProcessProofs.subst_Empty; auto.
       2:{ Var.simplify. }
       reflexivity.
 
@@ -797,7 +807,7 @@ Module EpsilonStep.
         }
         {
           erewrite Shape.Pattern.wf_eq; eauto.
-          apply Process.equal_implies_epsilon.
+          apply ProcessProofs.equal_implies_epsilon.
           eapply epp_not_in; eauto.
         }
       + assert (~ Actor.FSet.In D0 (Shape.actors s0)).
@@ -815,7 +825,7 @@ Module EpsilonStep.
         }
         {
           erewrite Shape.Pattern.wf_eq; eauto.
-          apply Process.equal_implies_epsilon.
+          apply ProcessProofs.equal_implies_epsilon.
           eapply epp_not_in; eauto.
         }
       + Actor.simplify.
@@ -846,7 +856,7 @@ Module EpsilonStep.
         try discriminate.
       rewrite H0 in HX.
       compare_in_next; try contradiction.
-      apply Process.equal_implies_epsilon.
+      apply ProcessProofs.equal_implies_epsilon.
       destruct b.
       + (* D0 ∉ C1 *) 
         erewrite epp_not_in; eauto; try reflexivity.
