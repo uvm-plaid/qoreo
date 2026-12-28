@@ -645,6 +645,11 @@ Module EpsilonStep.
             inversion H0; subst; clear H0; auto.
           }
           eapply Process.EPRB.
+          { unfold ChorEnv.epr in *.
+            unfold Config.epr_cfg in *.
+            inversion H0; subst; clear H0.
+            admit (* well-formedness that says that Config.dim cfg > 0???*).
+          }
         }
         
       + (* A = B2 *)
@@ -658,7 +663,8 @@ Module EpsilonStep.
           2:{
             inversion H0; subst; clear H0; auto.
           }
-          eapply Process.EPRB.
+          eapply Process.EPRB; auto.
+          { inversion H0; Lia.lia. }
         }
 
     * Actor.simplify.
@@ -683,7 +689,7 @@ Module EpsilonStep.
         apply process_step.
         constructor; eauto; try reflexivity.
         destruct b; reflexivity.
-  Qed.
+  Admitted.
 
 
   Lemma step_epsilon_step : forall C T ρ l C' T' ρ',

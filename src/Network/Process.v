@@ -553,6 +553,7 @@ End Label.
            (Ret v)
 
     | EPRB : forall B qB,
+      qB > 0 ->
       step (EPR B)
            (Label.EPR B qB)
            (Ret (Expr.QRef qB))
