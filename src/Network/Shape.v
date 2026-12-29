@@ -166,6 +166,7 @@ Module Choreography.
       WellFormed C2 s2 ->
       WellFormed (Choreography.Pair C1 C2) (Pair s1 s2)
   | WFSend : forall A e B,
+      A <> B ->
       WellFormed (Choreography.Send A e B) (Loc B)
   | WFEPR : forall A B,
       A <> B ->

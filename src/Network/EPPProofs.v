@@ -287,9 +287,9 @@ Module Process.
 
     * Actor.Map.Tactics.compare A0 A;
         Actor.Map.Tactics.compare A0 B.
-        { (* A0 = A = B *)
+        (*{ (* A0 = A = B *)
         constructor; auto.
-        }
+        }*)
         { (* A = A0 ≠ B *)
         econstructor; eauto.
         }

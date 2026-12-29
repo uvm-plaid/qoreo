@@ -174,6 +174,61 @@ Module Process.
 
     end.
 
+    (* while epp supports some skipped steps, epp0 does not; it is the thing the epp steps to. *)
+    Fixpoint epp0 (A : Actor.t) (C : Choreography.t) (s : Shape.t) : Network.Process.t :=
+    match C with
+
+    | Choreography.Loc B e =>
+        if Actor.eq_dec A B
+        then Process.Ret e
+        else Process.Unit
+
+    | Choreography.Unit => Process.Unit
+
+    | Choreography.Pair C1 C2 =>
+        match s with
+        | Shape.Pair s1 s2 =>
+            Process.Pair (epp0 A C1 s1) (epp0 A C2 s2)
+        | _ => (* not well-typed *) Process.Unit
+        end
+
+    | Choreography.LetIn p C1 C2 =>
+        Process.LetIn (Pattern.epp A p)
+                           (epp0 A C1 (Shape.Pattern.shape p))
+                           (epp0 A C2 s)
+
+    | Choreography.Send B1 e B2 =>
+        if Actor.eq_dec A B1
+        then if Actor.eq_dec A B2
+        then Process.Ret e
+        else Process.Send e B2
+        else if Actor.eq_dec A B2
+        then Process.Receive B1
+        else Process.Unit
+
+    | Choreography.EPR B1 B2 =>
+        if Actor.eq_dec A B1
+        then if Actor.eq_dec A B2
+        then Process.Ret
+            (Expr.Unitary Config.Unitary.CNOT
+                (Expr.Pair (Expr.Unitary Config.Unitary.H (Expr.New (Expr.Bit false)))
+                    (Expr.New (Expr.Bit false))))
+        else Process.Pair (Process.EPR B2) (Process.Unit)
+        else if Actor.eq_dec A B2
+        then Process.Pair (Process.Unit) (Process.EPR B1)
+        else Process.Pair (Process.Unit) (Process.Unit)
+
+    | Choreography.If B e C1 C2 =>
+        let tgts := Actor.FSet.remove B (Actor.FSet.union (Choreography.actors C1) (Choreography.actors C2)) in
+        if Actor.eq_dec A B
+        then Process.SendIf e tgts (epp0 A C1 s) (epp0 A C2 s)
+        else if Actor.Map.FSetProofs.in_dec A tgts
+        then Process.ReceiveIf B (epp0 A C1 s) (epp0 A C2 s)
+        else (*Process.Unit*) (* depends on structure of the return type of C1/C2 *)
+        Shape.Process.unit s
+
+    end.
+
 End Process.
 
 Module Network.

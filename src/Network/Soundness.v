@@ -617,12 +617,9 @@ Module EpsilonStep.
       Actor.simplify; subst; try contradiction.
       + rewrite H0. ChorEnv.simplify.
         constructor; auto.
-      + rewrite H0. ChorEnv.simplify.
-        constructor; auto.
+      (*+ rewrite H0. ChorEnv.simplify.
+        constructor; auto.*)
     * Actor.simplify; subst; try contradiction.
-      + (* self-send *) exists (Process.Ret v).
-        split; [ | reflexivity].
-        constructor. reflexivity.
       + eexists. split; [ | reflexivity].
         constructor; auto.
       + eexists. split; [ | reflexivity].
@@ -1175,13 +1172,6 @@ Proof.
 Qed.
 
 
-Definition network_epsilon N N' := forall A P P',
-  Actor.Map.MapsTo A P N ->
-  Actor.Map.MapsTo A P' N' ->
-  (* do domains also need to be equal? *)
-  Network.Process.Epsilon P P'.
-
-
 Definition network_EpsilonStep N1 refs1 cfg1 l N2 refs2 cfg2 :=
   forall A P1 P2,
   Actor.Map.MapsTo A P1 N1 ->
@@ -1306,7 +1296,7 @@ Proof.
 Qed.
 *)
 
-Lemma step_epsilon_inversion : forall P P',
+Lemma pstep_epsilon_inversion : forall P P',
   Process.step P Process.Label.Epsilon P' ->
   Process.Epsilon P P'.
 Proof.
@@ -1336,7 +1326,7 @@ Lemma step_send_inversion : forall C refs cfg A e B C' refs' cfg',
   Choreography.step C refs cfg
     (Choreography.Label.Send A e B) C'
     refs' cfg' ->
-  Expr.Val e /\ ChorEnv.Equal refs' refs /\ cfg' = cfg.
+  A <> B /\ Expr.Val e /\ ChorEnv.Equal refs' refs /\ cfg' = cfg.
 Admitted.
 
 Lemma step_epr_inversion : forall C refs cfg A B C' refs' cfg',
@@ -1360,6 +1350,13 @@ Lemma step_if_inversion : forall C refs cfg A b tgts C' refs' cfg',
     refs' cfg' ->
   ~ Actor.FSet.In A tgts /\ ChorEnv.Equal refs' refs /\ cfg' = cfg.
 Admitted.
+Lemma step_epsilon_inversion : forall C refs cfg C' refs' cfg',
+  Choreography.step C refs cfg
+    Choreography.Label.Epsilon
+    C' refs' cfg' ->
+  ChorEnv.Equal refs' refs /\ cfg' = cfg.
+Admitted.
+
 
 
 
@@ -1374,7 +1371,7 @@ Theorem soundness : forall l C C' refs cfg refs' cfg',
 
     (*network_EpsilonStep N refs cfg l N' refs' cfg'.*)
     exists N0, Network.step N refs cfg l N0 refs' cfg'
-              /\ network_epsilon N0 N'.
+              /\ Network.Epsilon N0 N'.
                 (* [C] -l-> N0 -eps-> [C'] *)
 Proof.
   intros ? ? ? ? ? ? ? Hstep.
@@ -1398,23 +1395,12 @@ Proof.
     edestruct EpsilonStep.step_epp_step with (D0 := B)
       as [PB [HstepB HepsB]];
       eauto; simpl; Actor.simplify.
-    Actor.Map.Tactics.compare A B.
-    { (* self-send *)
-      simpl in *. Actor.simplify.
-      apply step_epsilon_inversion in HstepA.
-      exists N'. split.
-      2:{ intros A0 P1 P2 H1 H2. 
-        apply HEPP_N' in H1.
-        apply HEPP_N' in H2.
-        apply ProcessProofs.equal_implies_epsilon.
-        rewrite H1, <- H2. reflexivity.
-      }
-      admit (* N shouldn't step via Send A e A here; it should step via Loc A...*).
-    }
+    edestruct step_send_inversion
+      as [? [Hval [Hrefs ?]]]; eauto; subst.
+    
     simpl in *. Actor.simplify.
     exists (Actor.Map.add A PA (Actor.Map.add B PB N)).
-    edestruct step_send_inversion
-      as [Hval [Hrefs ?]]; eauto; subst.
+    
     split.
     + econstructor; eauto; try reflexivity.
       { eapply EPP_N_mapsto; eauto; Actor.simplify. }
@@ -1482,7 +1468,22 @@ Proof.
     exists (Actor.Map.add A PA N).
     split.
     2:{
-      admit (* true *).
+      intros D P1 P2 H1 H2.
+      Actor.simplify.
+      destruct H1 as [[? ?] | [? H1]]; subst.
+      {
+        rewrite HepsA.
+        apply HEPP_N' in H2; subst.
+        reflexivity.
+      }
+      {
+        apply HEPP_N in H1.
+        apply HEPP_N' in H2.
+        subst.
+        Search Process.Epsilon Actor.FSet.In.
+        eapply EpsilonStep.step_epp_epsilon; eauto.
+        simpl; Actor.simplify.
+      }
     }
     econstructor; eauto; try reflexivity.
     { eapply EPP_N_mapsto; eauto; simpl; Actor.simplify. }
@@ -1492,7 +1493,9 @@ Proof.
     exists N.
     split.
     {
-      admit (* TODO: add an epsilon step to Network.step *).
+      edestruct step_epsilon_inversion as [Hrefs ?];
+        eauto; subst.
+      constructor; auto. reflexivity.
     }
     {
       intros D P1 P2 H1 H2.

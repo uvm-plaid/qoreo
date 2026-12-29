@@ -27,9 +27,25 @@ Import Actor.Map.Tactics.
 
     Definition t := Actor.Map.t (Process.t).
 
-    Inductive step :    Network.t -> ChorEnv.t nat -> Config.t ->
-                        Choreography.Label.t ->
-                        Network.t -> ChorEnv.t nat -> Config.t -> Prop :=
+
+  Definition Epsilon N N' := forall A P P',
+    Actor.Map.MapsTo A P N ->
+    Actor.Map.MapsTo A P' N' ->
+    Network.Process.Epsilon P P'.
+
+  #[global] Instance EpsilonProper :
+    Proper (Actor.Map.Equal ==> Actor.Map.Equal ==> iff) Epsilon.
+  Admitted.
+
+  #[global] Instance EpsilonRefl : Reflexive Epsilon.
+  Admitted.
+
+  #[global] Instance EpsilonTrans : Transitive Epsilon.
+  Admitted.
+
+  Inductive step :    Network.t -> ChorEnv.t nat -> Config.t ->
+                      Choreography.Label.t ->
+                      Network.t -> ChorEnv.t nat -> Config.t -> Prop :=
 
     | Internal : forall P refsA' P' N refs cfg A N' refs' cfg',
       Actor.Map.MapsTo A P N ->
@@ -42,6 +58,11 @@ Import Actor.Map.Tactics.
             (Choreography.Label.Loc A)
             N' refs' cfg'
 
+    | Eps : forall N refs cfg N' refs' cfg',
+      Epsilon N N' ->
+      ChorEnv.Equal refs' refs ->
+      cfg' = cfg ->
+      step N refs cfg Choreography.Label.Epsilon N' refs' cfg'
 
     | Send : forall PA PA' PB PB' N refs refs' cfg cfg' (A B : Actor.t) v N',
 
@@ -132,6 +153,11 @@ Import Actor.Map.Tactics.
       subst.
     * 
       try (rewrite HTheta in *; clear refs HTheta);
+      try (rewrite HTheta' in *; clear refs' HTheta');
+      try (rewrite HN in *; clear N HN);
+      try (rewrite HN' in *; clear N' HN').
+      econstructor; eauto.
+    * try (rewrite HTheta in *; clear refs HTheta);
       try (rewrite HTheta' in *; clear refs' HTheta');
       try (rewrite HN in *; clear N HN);
       try (rewrite HN' in *; clear N' HN').

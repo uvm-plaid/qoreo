@@ -541,6 +541,7 @@ Import Choreography.
       Expr.Val v ->
       ChorEnv.Equal T' T ->
       cfg' = cfg ->
+      A <> B ->
 
       step (Send A v B) T cfg
            (Label.Send A v B)
@@ -673,6 +674,7 @@ Inductive WellTyped :
 
     ChorEnv.EmptyExcept (Actor.FSet.singleton A) D ->
     ChorEnv.EmptyExcept (Actor.FSet.singleton A) T ->
+    A <> B ->
 
     WellTyped G D T (Choreography.Send A e B) (Typ.Local B (Expr.Typ.BANG tau))
 
