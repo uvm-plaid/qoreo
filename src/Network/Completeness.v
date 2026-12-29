@@ -136,9 +136,6 @@ Proof.
 
 Admitted.
 
-(* TODO: add to Actor.v or whatever *)
-#[global] Hint Rewrite Actor.Map.FSetProperties.empty_iff : actor_db.
-
 Lemma EPP_unit_inversion : forall C D s,
       Shape.Choreography.WellFormed C s ->
       EPP.Process.EPP D C Process.Unit ->

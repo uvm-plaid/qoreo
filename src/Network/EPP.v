@@ -186,7 +186,7 @@ Module Network.
     EPP_N s C N
     | EPP_N_add : forall A PA N,
     Actor.Map.MapsTo A PA N ->
-    Process.Epsilon PA (Process.epp A C s) ->
+    PA = (Process.epp A C s) ->
     EPP_N s C (Actor.Map.remove A N) ->
     EPP_N s C N.
 
@@ -206,6 +206,8 @@ Module Label.
         end.
 
     Inductive EPP A T ρ T' ρ' : Choreography.Label.t -> Process.Label.t -> Prop :=
+    | EPPEpsilon :
+      EPP A T ρ T' ρ' Choreography.Label.Epsilon Process.Label.Epsilon
     | EPPLoc : forall Θ Θ',
       Var.Map.Equal (ChorEnv.find A T) Θ ->
       ChorEnv.Equal T' (Actor.Map.add A Θ' T) ->
@@ -249,44 +251,45 @@ Module Label.
     .
 
     
-    Definition epp A T ρ T' ρ' (l : Choreography.Label.t) : option Process.Label.t :=
+    Definition epp A T ρ T' ρ' (l : Choreography.Label.t) : Process.Label.t :=
       (* find q1 and q2 as the difference between T and T' *)
       match l with
         | Choreography.Label.Loc B =>
             if Actor.eq_dec A B
-            then Some (Process.Label.Internal (ChorEnv.find A T) ρ (ChorEnv.find A T') ρ')
-            else None
+            then Process.Label.Internal (ChorEnv.find A T) ρ (ChorEnv.find A T') ρ'
+            else Process.Label.Epsilon
 
         | Choreography.Label.Send B1 e B2 =>
             if Actor.eq_dec A B1 
             then if Actor.eq_dec A B2
-            then (* A = B1 = B2 *) None
+            then (* A = B1 = B2 *) Process.Label.Epsilon
             else (* A = B1 ≠ B2 *)
-            Some (Process.Label.Send e B2)
+            (Process.Label.Send e B2)
             else if Actor.eq_dec A B2
             then (* A = B2 ≠ B1 *)
-            Some (Process.Label.Receive B1 e)
+            (Process.Label.Receive B1 e)
             else (* A ≠ B1, A ≠ B2 *)
-            None
+            Process.Label.Epsilon
 
         | Choreography.Label.EPR B1 B2 =>
             let (q1,q2) := find_epr_refs B1 B2 T ρ T' ρ' in
             if Actor.eq_dec A B1
             then if Actor.eq_dec A B2
-            then (* self-epr -- does not happen *) None
-            else (* A = B1 *) Some (Process.Label.EPR B2 q1)
+            then (* self-epr -- does not happen *)
+              Process.Label.Epsilon
+            else (* A = B1 *) (Process.Label.EPR B2 q1)
             else if Actor.eq_dec A B2
-            then Some (Process.Label.EPR B1 q2)
-            else None
+            then (Process.Label.EPR B1 q2)
+            else Process.Label.Epsilon
 
-        | Choreography.Label.Epsilon => None
+        | Choreography.Label.Epsilon => Process.Label.Epsilon
         
         | Choreography.Label.If B b tgts =>
             if Actor.eq_dec A B
-            then Some (Process.Label.SendIf b tgts)
+            then (Process.Label.SendIf b tgts)
             else if Actor.Map.FSetProofs.in_dec A tgts
-            then Some (Process.Label.ReceiveIf b B)
-            else None
+            then (Process.Label.ReceiveIf b B)
+            else Process.Label.Epsilon
 
         end.
 

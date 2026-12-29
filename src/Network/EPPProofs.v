@@ -466,7 +466,7 @@ End Process.
 Module Label.
 
     Lemma epp_nonempty_in : forall D0 T cfg T' cfg' l,
-      EPP.Label.epp D0 T cfg T' cfg' l <> None ->
+      EPP.Label.epp D0 T cfg T' cfg' l <> Process.Label.Epsilon ->
       Actor.FSet.In D0 (Choreography.Label.actors l).
     Proof.
       intros; destruct l; simpl in *;
@@ -479,16 +479,14 @@ Module Label.
 
     Lemma epp_nonempty_in' : forall D0 T cfg T' cfg' l,
       ~ Actor.FSet.In D0 (Choreography.Label.actors l) ->
-      EPP.Label.epp D0 T cfg T' cfg' l = None.
+      EPP.Label.epp D0 T cfg T' cfg' l = Process.Label.Epsilon.
     Proof.
       intros.
-      destruct (EPP.Label.epp D0 T cfg T' cfg' l)
-        as [l0 | ] eqn:Hl0; auto.
-      exfalso. apply H.
-      eapply epp_nonempty_in; eauto.
-      rewrite Hl0.
-      discriminate.
-    Qed.
+      (assert (Hcontra : ~ EPP.Label.epp D0 T cfg T' cfg' l <> Process.Label.Epsilon)).
+      { intros Hcontra. apply H. eapply epp_nonempty_in; eauto. }
+      destruct (EPP.Label.epp D0 T cfg T' cfg' l); auto;
+        contradict Hcontra; discriminate.
+     Qed.
 
 
 End Label.

@@ -58,7 +58,7 @@ Qed.
 Lemma EPP_N_spec : forall C N s,
   EPP_N s C N <->
   forall D PD, Actor.Map.MapsTo D PD N ->
-    Process.Epsilon PD (EPP.Process.epp D C s).
+    PD = (EPP.Process.epp D C s).
 Proof.
   intros C N s.
   split; intros H.

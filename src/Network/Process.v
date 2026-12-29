@@ -506,7 +506,7 @@ End Label.
            P2'
 
     | Eps : forall P1 P2,
-      EpsilonR P1 P2 ->
+      Cong.t EpsilonR P1 P2 ->
       step P1 Label.Epsilon P2
 
     | PairC1 : forall P1 P2 l P1' P2',
