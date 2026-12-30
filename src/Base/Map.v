@@ -35,8 +35,6 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       let f := fun x _ s => FSet.add x s in
       M.fold f m FSet.empty.
 
-  (* Jennifer: added this definition, you may prefer a different one for
-     ease of proof. *)
   Definition disjoint {A} (m1 m2 : t A) : bool :=
     FSet.is_empty (FSet.inter (domain m1) (domain m2)).
 
@@ -138,6 +136,22 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
         destruct (E.eq_dec k0 k); auto.
     Qed.
     #[local] Hint Rewrite concat_find : qoreo_db.
+
+    Lemma concat_MapsTo : forall A (m1 m2 : M.t A) k v,
+      MapsTo k v (concat m1 m2)
+      <->
+      (MapsTo k v m1)
+      \/ 
+      (~ In k m1 /\ MapsTo k v m2).
+    Proof.
+      intros.
+      repeat rewrite F.find_mapsto_iff.
+      rewrite F.not_find_in_iff.
+      autorewrite with qoreo_db.
+      destruct (find k m1) as [v0 | ] eqn:H1.
+      * split; auto. intros [? | [? ?]]; auto; try discriminate.
+      * split; auto. intros [? | [? ?]]; auto; try discriminate.
+    Qed.
 
     #[local] Instance concatProper : forall A,
       Proper (@M.Equal A ==> @M.Equal A ==> @M.Equal A) (@concat A).
@@ -375,6 +389,35 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
         autorewrite with qoreo_db.
         rewrite IHm1.
         reflexivity.
+    Qed.
+
+    (* Lemmas about disjoint *)
+    Lemma disjoint_1 : forall {X} (m1 m2 : t X),
+      disjoint m1 m2 = true -> Properties.Disjoint m1 m2.
+    Proof.
+      unfold disjoint, Disjoint.
+      intros X m1 m2 Hdisj.
+      apply FSet.is_empty_2 in Hdisj.
+      intros k [H1 H2].
+      apply (Hdisj k).
+      rewrite FSetProperties.inter_iff.
+      repeat rewrite domain_In. auto.
+    Qed.
+
+    Lemma disjoint_iff : forall {X} (m1 m2 : t X),
+      Properties.Disjoint m1 m2
+      <->
+      disjoint m1 m2 = true.
+    Proof.
+      unfold disjoint, Disjoint.
+      intros X m1 m2.
+      split; [ | apply disjoint_1].
+      intros Hdisj.
+      rewrite <- FSetProperties.is_empty_iff.
+      intros k Hin.
+      rewrite FSetProperties.inter_iff in Hin.
+      repeat rewrite domain_In in Hin.
+      apply (Hdisj k); auto.
     Qed.
 
 

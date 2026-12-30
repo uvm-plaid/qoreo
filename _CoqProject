@@ -9,6 +9,7 @@ src/Base/ChorEnv.v
 src/Expr/Expr.v
 src/Expr/BaseProofs.v
 src/Expr/Typecheck.v
+src/Expr/TCSound.v
 
 src/Choreography/Choreography.v
 src/Choreography/BaseProofs.v

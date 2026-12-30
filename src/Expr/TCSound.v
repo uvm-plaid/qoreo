@@ -391,29 +391,66 @@ Proof.
 Qed.
 
 (* Jennifer: BEGIN disjointness lemmas. *)
-Lemma disjoint_1 : forall {X} (m1 m2 : Var.Map.t X),
-    Map.disjoint m1 m2 = true -> Map.Properties.Disjoint m1 m2.
-Proof.
-Admitted.
 
 Lemma submap_concat_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
     submap m1 (Map.concat m2 m3) ->
     Map.Properties.Disjoint m1 m3 ->
     submap m1 m2.
 Proof.
-Admitted.
+  intros X m1 m2 m3.
+  unfold submap, Map.Properties.Disjoint.
+  intros Hsub Hdisj.
+  intros x v H1.
+  specialize (Hsub _ _ H1).
+  Var.simplify.
+  destruct Hsub as [H2 | [H2 H3]]; auto.
+  exfalso.
+  apply (Hdisj x).
+  split.
+  + exists v; auto.
+  + exists v; auto.
+Qed.
+
+
+Lemma dominus_DJ : forall {X} (m1 m2 m3 : Var.Map.t X),
+    Var.Map.Properties.Disjoint m1 m2 ->
+    Var.Map.Properties.Disjoint (dominus m1 m3) m2.
+Proof.
+  intros X m1 m2 m3 Hdisj.
+  unfold dominus.
+  intros k [H1 H2].
+  Var.simplify.
+  apply (Hdisj k).
+  split; auto.
+Qed.
+
 
 Lemma dominus_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
-    Map.disjoint m1 m2 = true ->
-    Map.disjoint (dominus m1 m3) m2 = true.
+    Var.Map.disjoint m1 m2 = true ->
+    Var.Map.disjoint (dominus m1 m3) m2 = true.
 Proof.
-Admitted.
+  intros X m1 m2 m3.
+  repeat rewrite <- Map.Proofs.disjoint_iff.
+  apply dominus_DJ.
+Qed.
 
 Lemma dominus_concat_dj : forall {X} (m1 m2 m3 : Var.Map.t X),
     Map.Properties.Disjoint m3 m2 ->
     Var.Map.Equal (dominus (Map.concat m1 m2) m3) (Map.concat (dominus m1 m3) m2). 
 Proof.
-Admitted.
+  intros X m1 m2 m3 Hdisj.
+  unfold dominus.
+  intros x.
+  Var.simplify.
+  destruct (Map.FSetProofs.in_dec x (Map.domain m3))
+    as [Hin | Hin]; auto.
+  symmetry.
+  rewrite <- Map.Properties.F.not_find_in_iff.
+  intros Hin'.
+  apply (Hdisj x).
+  split; auto.
+  rewrite Map.Proofs.domain_In in Hin; auto.
+Qed.
 (* END disjointness lemmas. *)
   
 (* reflection lemma is needed for type equality, see, e.g., the If, Fix, App cases. *)
@@ -508,14 +545,14 @@ Proof.
     {
       apply Map.Proofs.partition_concat.
       split.
-      apply (disjoint_1 G1 G2 HchkG).
+      apply (Var.Map.Proofs.disjoint_1 G1 G2 HchkG).
       reflexivity.
     }
     assert (Map.Partition (Map.concat D1 D2) D1 D2).
     {
       apply Map.Proofs.partition_concat.
       split.
-      apply (disjoint_1 D1 D2 HchkD).
+      apply (Var.Map.Proofs.disjoint_1 D1 D2 HchkD).
       reflexivity.
     }
     eapply Pattern.WTPair; eauto.
@@ -538,14 +575,14 @@ Proof.
   {
     apply Map.Proofs.partition_concat.
     split.
-    apply (disjoint_1 D D0 HchkD).
+    apply (Map.Proofs.disjoint_1 D D0 HchkD).
     reflexivity.
   }
   assert (Map.Partition (Map.concat D G0) D G0).
   {
     apply Map.Proofs.partition_concat.
     split.
-    apply (disjoint_1 D G0 HchkG).
+    apply (Map.Proofs.disjoint_1 D G0 HchkG).
     reflexivity.
   }
   split.
@@ -555,13 +592,13 @@ Proof.
     eapply soundness_pattern_tc; eauto.
     {
       rewrite dominus_concat_dj; auto.
-      pose proof (disjoint_1 (dominus D D') D0 (dominus_dj D D0 D' HchkD)).
+      pose proof (Map.Proofs.disjoint_1 (dominus D D') D0 (dominus_dj D D0 D' HchkD)).
       apply Map.Proofs.partition_concat; split; auto; reflexivity.
     }
     {
-      apply (disjoint_1 (dominus D D') G0 (dominus_dj D G0 D' HchkG)).
+      apply (Map.Proofs.disjoint_1 (dominus D D') G0 (dominus_dj D G0 D' HchkG)).
     }
-    { reflexivity.}
+    { reflexivity. }
   }
 Qed.
     
@@ -631,7 +668,7 @@ Proof.
     
     destruct
       (soundness_pattern_extends D' G (Df l) p (tf l) G0 D0 G1 D1
-         HpTC HpEX IHe2D (disjoint_1 D' D0 Hdj)) as [ HsdjSM HsdjEX ].
+         HpTC HpEX IHe2D (Map.Proofs.disjoint_1 D' D0 Hdj)) as [ HsdjSM HsdjEX ].
 
     split.
     {

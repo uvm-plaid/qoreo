@@ -64,6 +64,7 @@ Create HintDb actor_db.
   #[global] Existing Instance Map.Proofs.PartitionListProper.
 
   #[global] Hint Rewrite Map.Proofs.concat_find : actor_db.
+  #[global] Hint Rewrite Map.Proofs.concat_MapsTo : actor_db.
   #[global] Hint Rewrite Map.Proofs.concat_in : actor_db.
   #[global] Hint Rewrite @Map.Proofs.concat_add_l : actor_db.
   #[global] Hint Rewrite @Map.Proofs.map_concat : actor_db.
