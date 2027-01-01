@@ -221,7 +221,7 @@ Module VProps := FSetProperties.Properties Var.FSet.
         apply Hcontra2; auto.
       }
       apply in_domain'; auto.
-    Qed
+    Qed.
 
     Lemma empty_inter : forall s1 s2,
         Var.FSet.is_empty (Var.FSet.inter s1 s2) = true ->
