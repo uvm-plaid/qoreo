@@ -1,5 +1,5 @@
 From Qoreo Require Export Choreography.Typecheck.
-From Qoreo Require Import Expr.TCSound. 
+From Qoreo Require Expr.TCSound. 
 
 (* FLAG: are these imported some other way? *)
 Module VFacts := FSetFacts.Facts Var.FSet.
@@ -10,8 +10,8 @@ Module VProps := FSetProperties.Properties Var.FSet.
 
 
 Lemma soundness_pattern_tc : forall p G D t,
-    Choreography.Typecheck.Pattern.typecheck p t = Some (G, D) ->
-    Choreography.Pattern.WellTyped G D p t.
+    Pattern.typecheck p t = Some (G, D) ->
+    Pattern.WellTyped G D p t.
 Proof.
   intros p.
   induction p as [ A p' | ? | ? ].
@@ -98,4 +98,7 @@ Proof.
     }
   
   + intros.
-    
+    simpl Pattern.typecheck in H.
+    destruct t; try discriminate.
+    inversion H; subst; simpl.
+    eapply Pattern.WTUnit.

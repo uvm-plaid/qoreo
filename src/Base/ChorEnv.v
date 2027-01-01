@@ -510,15 +510,26 @@ Module VProps := FSetProperties.Properties Var.FSet.
       intros T G A H. apply H.
     Qed.
 
-  Global Instance EmptyProper : forall T,
-    Proper (ChorEnv.Equal ==> iff) (@ChorEnv.Empty T).
-  Proof.
-    intros T G1 G2 HG.
-    split; intros Hempty.
-    * intros A. rewrite <- HG. auto.
-    * intros A. rewrite HG. auto.
-  Qed.
+    Global Instance EmptyProper : forall T,
+        Proper (ChorEnv.Equal ==> iff) (@ChorEnv.Empty T).
+    Proof.
+      intros T G1 G2 HG.
+      split; intros Hempty.
+      * intros A. rewrite <- HG. auto.
+      * intros A. rewrite HG. auto.
+    Qed.
 
+    Lemma empty_Empty : forall T (G : t T),
+      Equal G (Actor.Map.empty _) ->
+      Empty G.
+    Proof.
+      intros.
+      rewrite H.
+      unfold Empty.
+      intros.
+      rewrite find_empty.
+      reflexivity.
+    Qed.
   (* Interaction between add/remove/empty*)
 
     Lemma ce_add_empty : forall T (m : ChorEnv.t T) A,

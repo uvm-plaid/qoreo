@@ -739,8 +739,14 @@ Module HelperLemmas.
       destruct (Var.Map.find x M1) eqn:HM1; auto.
       { (* x in M1 *)
         exfalso. apply (Hdisj x).
-        split; Var.solve.
+        split.
+        Var.solve.
+        Var.solve.
       }
+      right.
+      split.
+      Var.solve.
+      Var.solve.
     Qed.
 
     Lemma readd_eq: forall A x tau (CE : ChorEnv.t Expr.Typ.t),
