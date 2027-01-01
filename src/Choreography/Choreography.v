@@ -271,10 +271,8 @@ Module Pattern.
     (* It's okay for the variables in Γ0 or Δ0 to occur in Γ; they will just be shadowed. It's not okay for any of the variables to occur in Δ. *)
     (* Add Δ0 to Δ *)
     ChorEnv.Partition Δ' Δ Δ0 ->
-    (* Add Γ0 to Γ⧵Δ0 *)
-    ChorEnv.Equal Γ'
-      (ChorEnv.concat Γ0 (remove_domain p Γ)) ->
-
+    ChorEnv.Disjoint Δ Γ0 ->
+    ChorEnv.Partition Γ' (ChorEnv.dominus Γ Δ0) Γ0 ->
     Extends Γ Δ p τ Γ' Δ'.
 
   Lemma Extends_proper : forall G1 G2 D1 D2 G1' G2' D1' D2' p T,
@@ -289,7 +287,9 @@ Module Pattern.
     inversion H3; subst; clear H3.
     econstructor; eauto.
     rewrite <- H0, <- H2; auto.
-    rewrite <- H1, <- H; auto.
+    rewrite <- H0; auto.
+    rewrite <- H1.
+    rewrite <- H; auto.
   Qed.
 
   #[global] Instance ExtendsProper : Proper (ChorEnv.Equal ==> ChorEnv.Equal ==> eq ==> eq ==> ChorEnv.Equal ==> ChorEnv.Equal ==> iff) Extends.

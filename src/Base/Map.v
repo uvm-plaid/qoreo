@@ -111,6 +111,7 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       rewrite Heq. rewrite Hm. reflexivity.
     Qed.
 
+
     (** Concatenation *)
 
     Lemma concat_find : forall A (m1 m2 : M.t A) k,
@@ -218,7 +219,7 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
 
     (** Domain *)
 
-    #[local] Instance domainProper : forall A,
+    #[local] Instance domainProper : forall A, 
       Proper (@M.Equal A ==> @FSet.Equal) (@domain A).
     Proof.
       intros A m1 m2 Heq.
@@ -420,7 +421,24 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       apply (Hdisj k); auto.
     Qed.
 
-
+    Global Instance DisjointProper : forall T, Proper (Equal ==> Equal ==> iff) (@Disjoint T).
+    Proof.
+      intros T m1 m1' ? m2 m2' ?.
+      split; intros.
+      unfold Disjoint; intros.
+      unfold Disjoint in H1.
+      specialize (H1 k).
+      rewrite <- H.
+      rewrite <- H0.
+      auto.
+      unfold Disjoint; intros.
+      unfold Disjoint in H1.
+      specialize (H1 k).
+      rewrite H.
+      rewrite H0.
+      auto.
+    Qed.
+    
     (** Lemma about FSets *)
 
     Lemma fset_in_union : forall x X1 X2,
@@ -1835,7 +1853,8 @@ Module FMap_fun (E : OrderedType.OrderedType) (M : FMapInterface.Sfun E) (FSet :
       apply elements_Proper'; auto.
     Qed.
 
-    #[local] Instance setminusProper : forall T, Proper (FSet.Equal ==> @M.Equal T ==> @M.Equal T) setminus.
+    
+    #[local] Instance setminusProper : forall T, Proper (FSet.Equal ==> @M.Equal T ==> @M.Equal T) setminus. 
     Proof.
       intros T X1 X2 HX M1 M2 HM.
       unfold setminus.

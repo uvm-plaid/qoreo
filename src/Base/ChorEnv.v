@@ -1,8 +1,13 @@
-
 From QuantumLib Require Import Matrix Pad Quantum.
+From Stdlib Require Import FSets.FSetFacts.
+From Stdlib Require Import FSets.FSetProperties.
 From Stdlib Require Import String Morphisms (* for Proper *).
 Require Import Setoid. (* for setoid_replace with *)
 From Qoreo.Base Require Var Actor Config.
+
+(* FLAG: are these imported some other way? *)
+Module VFacts := FSetFacts.Facts Var.FSet.
+Module VProps := FSetProperties.Properties Var.FSet.
 
     Definition t T := Actor.Map.t (Var.Map.t T).
     
@@ -23,12 +28,21 @@ From Qoreo.Base Require Var Actor Config.
     Definition Empty {T} (G : t T) : Prop :=
       forall A, Var.Map.Equal (find A G) (Var.Map.empty _).
 
+    Definition Disjoint {T} (CE1 CE2 : t T) : Prop :=
+      forall A, Var.Map.Properties.Disjoint (find A CE1) (find A CE2).
+
     Definition add {T} (A : Actor.t) (x : Var.t) (tau : T) (G : t T) : t T :=
         let D := find A G in
         Actor.Map.add A (Var.Map.add x tau D) G.
 
     Definition remove {T} (A : Actor.t) (x : Var.t) (CE : t T) :  t T :=
-        (Actor.Map.add A (Var.Map.remove x (find A CE)) CE).
+      (Actor.Map.add A (Var.Map.remove x (find A CE)) CE).
+
+    Definition dominus {T} (CE1 CE2 : t T) :  t T :=
+      Actor.FSet.fold
+        (fun A acc =>
+          Actor.Map.add A (Var.Map.setminus (Var.Map.domain (find A CE2)) (find A CE1)) acc)
+        (Actor.Map.domain CE1) ChorEnv.empty.
 
     Definition MapsTo {T} (A : Actor.t) (x : Var.t) (tau : T) (G : t T) : Prop :=
       Var.Map.MapsTo x tau (find A G).
@@ -153,6 +167,83 @@ From Qoreo.Base Require Var Actor Config.
       apply Henv.
     Qed.
 
+    Global Instance DisjointProper : forall T, Proper (Equal ==> Equal ==> iff) (@Disjoint T).
+    Proof.
+      intros T CE1 CE1' ? CE2 CE2' ?; subst.
+      split; intros.
+      unfold Disjoint; intros.
+      unfold Disjoint in H1.
+      specialize (H1 A).
+      rewrite <- H.
+      rewrite <- H0.
+      auto.
+      unfold Disjoint; intros.
+      unfold Disjoint in H1.
+      specialize (H1 A).
+      rewrite H.
+      rewrite H0.
+      auto.
+    Qed.
+
+    (* FLAG *)
+    Lemma in_domain :  forall {T} A k (CE : t T),
+        Var.Map.S.In k (Var.Map.domain (CE !! A)) -> Actor.FSet.In A (Actor.Map.domain CE).
+    Proof.
+      intros.
+      
+    Admitted.
+
+    Lemma empty_inter : forall s1 s2,
+        Var.FSet.is_empty (Var.FSet.inter s1 s2) = true ->
+        forall k, ~ Var.FSet.In k s1 \/  ~ Var.FSet.In k s2.
+    Proof.
+      intros s1 s2 Hempty k.
+      pose proof (Var.FSet.is_empty_2 Hempty).
+      assert (~ (Var.FSet.In k s1 /\ Var.FSet.In k s2) -> (~ Var.FSet.In k s1 \/ ~ Var.FSet.In k s2)).
+      tauto.
+      apply H0.
+      intros Hcontra.
+      destruct (VFacts.inter_iff s1 s2 k).
+      specialize (H2 Hcontra).
+      pose proof (VProps.empty_is_empty_1).
+      specialize (H3 (Var.FSet.inter s1 s2) H).
+      rewrite H3 in H2.
+      apply (VFacts.empty_iff k); auto.
+    Qed.
+      
+    Lemma disjoint_1 : forall {T} (CE1 CE2 : t T),
+        disjoint CE1 CE2 = true -> Disjoint CE1 CE2.
+    Proof.
+      intros.
+      unfold Disjoint.
+      unfold Var.Map.Properties.Disjoint; intros.
+      unfold disjoint in H.
+      intros Hcontra.
+      pose proof Actor.FSet.for_all_2 as Hforall.
+      specialize (Hforall (Actor.Map.domain CE1)
+                    (fun A : Actor.FSet.elt =>
+                       Var.FSet.is_empty
+                         (Var.FSet.inter
+                            (Var.Map.domain (CE1 !! A)) (Var.Map.domain (CE2 !! A))))).
+      assert
+        (SetoidList.compat_bool eq
+           (fun A : Actor.FSet.elt =>
+              Var.FSet.is_empty
+                (Var.FSet.inter (Var.Map.domain (CE1 !! A)) (Var.Map.domain (CE2 !! A))))) as Hcompat.
+      congruence.
+      specialize (Hforall Hcompat H A).
+      destruct (Var.Map.Proofs.domain_In T k (CE1 !! A)) as [ _ HdominCE1].
+      destruct Hcontra as [HcontraCE1 HcontraCE2].
+      specialize (HdominCE1 HcontraCE1).
+      specialize (Hforall (in_domain A k CE1 HdominCE1)).
+      cbv beta in Hforall.
+      destruct (empty_inter (Var.Map.domain (CE1 !! A)) (Var.Map.domain (CE2 !! A)) Hforall k).
+      contradiction.
+      destruct (Var.Map.Proofs.domain_In T k (CE2 !! A)) as [ _ HdominCE2 ].
+      specialize (HdominCE2 HcontraCE2).
+      contradiction.
+    Qed.
+    
     Lemma find_concat : forall A T (M1 M2 : t T),
       find A (Actor.Map.concat M1 M2) =
         match Actor.Map.find A M1 with
@@ -666,4 +757,10 @@ From Qoreo.Base Require Var Actor Config.
       }
   Qed.
 
+    (* FLAG: rewrite not working despite all necessary proper instances? *)
+  Global Instance dominusProper : forall T, Proper (Equal ==> Equal ==> Equal) (@dominus T).
+  Proof.
+    intros T CE1 CE1' ? CE2 CE2' ?.
+    unfold dominus.
+  Admitted.
 

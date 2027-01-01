@@ -7,6 +7,7 @@ From Qoreo Require Export Expr.Typecheck.
 From Qoreo Require Export Choreography.Choreography.
 Export Var.Map.Tactics.
 
+
 Structure ltap :=
     { Df : ChorEnv.t Expr.Typ.t;
       Tf : ChorEnv.t nat;
@@ -48,38 +49,38 @@ Import Env.
 Module Pattern.
 
   
-  Fixpoint typecheck (G D : ChorEnv.t Expr.Typ.t) (p : Pattern.t) (tp : Typ.t)
+  Fixpoint typecheck (p : Pattern.t) (tp : Typ.t)
             : option (ChorEnv.t Expr.Typ.t * ChorEnv.t Expr.Typ.t) :=
     match p, tp with
     | Choreography.Pattern.Loc A p,
       Typ.Local A' tp' =>
       if Actor.eq_dec A A'
       then 
-        match Expr.Typecheck.Pattern.typecheck (ChorEnv.find A G) (ChorEnv.find A D) p tp' with
-        | Some (ΓA,ΔA) => Some (Actor.Map.add A ΓA G, Actor.Map.add A ΔA D)
+        match Expr.Typecheck.Pattern.typecheck p tp' with
+        | Some (ΓA,ΔA) =>
+            Some (Actor.Map.add A ΓA ChorEnv.empty, Actor.Map.add A ΔA ChorEnv.empty)
         | None => None
         end
       else None
-
     | Pattern.Unit, Typ.Unit =>
-      Some (G, D)
+      Some (ChorEnv.empty, ChorEnv.empty)
     | Pattern.Pair p1 p2, Typ.Tensor tp1 tp2 =>
-      match typecheck G D p1 tp1 with
-      | Some (G',D') => typecheck G' D' p2 tp2
-      | None => None
+      match typecheck p1 tp1, typecheck p2 tp2 with
+      | Some (G1,D1), Some (G2,D2) =>
+          if (ChorEnv.disjoint G1 G2) && (ChorEnv.disjoint D1 D2) then
+            Some (ChorEnv.concat G1 G2, ChorEnv.concat D1 D2)
+          else None
+      | _, _ => None
       end
-
     | _, _ => None
     end.
 
-    (* Check if all the variables in p are disjoint from the environment D *)
-    Fixpoint disjoint (D : ChorEnv.t Expr.Typ.t) (p : Choreography.Pattern.t) : bool :=
-    match p with
-    | Pattern.Loc A p' => Expr.Typecheck.Pattern.disjoint (ChorEnv.find A D) p'
-    | Pattern.Unit => true
-    | Pattern.Pair p1 p2 => disjoint D p1 && disjoint D p2
-    end.
-
+  (*
+    Definition extends G0 D0 G D : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
+    if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
+    Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
+    else None.
+   *)
 End Pattern.
 
 (*

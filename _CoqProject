@@ -12,6 +12,7 @@ src/Expr/Typecheck.v
 src/Expr/TCSound.v
 
 src/Choreography/Choreography.v
+src/Choreography/Typecheck.v
 src/Choreography/BaseProofs.v
 src/Choreography/Preservation.v
 src/Choreography/Lemmas.v
@@ -19,7 +20,6 @@ src/Choreography/Progress.v
 src/Choreography/Proofs.v
 src/Choreography/Substitution.v
 src/Choreography/Weakening.v
-src/Choreography/Typecheck.v
 
 src/Choreography/Notation.v
 
