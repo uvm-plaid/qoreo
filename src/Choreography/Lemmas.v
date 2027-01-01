@@ -781,6 +781,9 @@ Module HelperLemmas.
         2:{
           Var.simplify.
           intros D. Var.simplify.
+          destruct Hmapsto.
+          Var.reflect_find. auto.
+          destruct H.
           Var.reflect_find. auto.
         }
 
@@ -947,8 +950,6 @@ Module HelperLemmas.
     (* STOP Easily(?) proven facts *)  
 
 End HelperLemmas.
-
-
 
 Lemma bangty_inversion : forall Gamma Delta Theta e tau,
     Expr.WellTyped Gamma Delta Theta (Expr.Bang e) (Expr.Typ.BANG tau) ->

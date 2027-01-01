@@ -1,4 +1,5 @@
 From Qoreo Require Export Choreography.Typecheck.
+From Qoreo Require Choreography.Lemmas. 
 From Qoreo Require Expr.TCSound. 
 
 (* FLAG: are these imported some other way? *)
@@ -8,6 +9,12 @@ Module VMFacts := FMapFacts.Facts Var.Map.
 Module AMFacts := FMapFacts.Facts Actor.Map.
 Module VProps := FSetProperties.Properties Var.FSet.
 
+Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
+    ChorEnv.Disjoint CE1 CE2 ->
+    ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
+Proof.
+Admitted.
+                    
 Lemma soundness_pattern_tc : forall p G D t,
     Pattern.typecheck p t = Some (G, D) ->
     Pattern.WellTyped G D p t.
@@ -111,14 +118,22 @@ Proof.
   + intros.
     simpl Pattern.typecheck in H.
     destruct t eqn:Ht in H; try discriminate.
-    destruct Pattern.typecheck eqn:HTCp1 in H.
+    destruct Pattern.typecheck eqn:HTCp1 in H; try discriminate.
     destruct p as [ G1 D1 ] in HTCp1, H.
-    destruct Pattern.typecheck eqn:HTCp2 in H.
+    destruct Pattern.typecheck eqn:HTCp2 in H; try discriminate.
     destruct p as [ G2 D2 ] in HTCp2, H.
-    destruct (ChorEnv.disjoint G1 G2 && ChorEnv.disjoint D1 D2) eqn:Hdj in H; try discriminate.
+    destruct (ChorEnv.disjoint G1 G2 && ChorEnv.disjoint D1 D2) eqn:Hchk in H; try discriminate.
     inversion H; subst; simpl.
     specialize (IHp1 G1 D1 t0_1 HTCp1).
     specialize (IHp2 G2 D2 t0_2 HTCp2).
-
+    apply Bool.andb_true_iff in Hchk as [ HchkG HchkD ].
+    pose proof (ChorEnv.disjoint_1 G1 G2 HchkG) as HdjG. 
+    pose proof (ChorEnv.disjoint_1 D1 D2 HchkD) as HdjD. 
+    
     eapply Pattern.WTPair; eauto.
+    apply concat_partition; auto.
+    apply concat_partition; auto.
+Qed.
+    
+    
     
