@@ -102,3 +102,11 @@ Proof.
     destruct t; try discriminate.
     inversion H; subst; simpl.
     eapply Pattern.WTUnit.
+    eapply ChorEnv.empty_Empty.
+    unfold ChorEnv.empty.
+    reflexivity.
+    eapply ChorEnv.empty_Empty.
+    unfold ChorEnv.empty.
+    reflexivity.
+
+  + 
