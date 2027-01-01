@@ -1,5 +1,6 @@
 From QuantumLib Require Import Matrix Pad Quantum.
 From Stdlib Require Import FSets.FSetFacts.
+From Stdlib Require Import FSets.FMapFacts.
 From Stdlib Require Import FSets.FSetProperties.
 From Stdlib Require Import String Morphisms (* for Proper *).
 Require Import Setoid. (* for setoid_replace with *)
@@ -7,6 +8,9 @@ From Qoreo.Base Require Var Actor Config.
 
 (* FLAG: are these imported some other way? *)
 Module VFacts := FSetFacts.Facts Var.FSet.
+Module AFacts := FSetFacts.Facts Actor.FSet.
+Module VMFacts := FMapFacts.Facts Var.Map.
+Module AMFacts := FMapFacts.Facts Actor.Map.
 Module VProps := FSetProperties.Properties Var.FSet.
 
     Definition t T := Actor.Map.t (Var.Map.t T).
@@ -185,13 +189,39 @@ Module VProps := FSetProperties.Properties Var.FSet.
       auto.
     Qed.
 
-    (* FLAG *)
+    Lemma in_domain' : forall {T} A (CE : t T),
+        ~ Actor.Map.find A CE = None -> Actor.FSet.In A (Actor.Map.domain CE).
+    Proof.
+      intros.
+      destruct (Actor.Map.Proofs.domain_In (Var.Map.t T) A CE) as [ _ HdomIn ].
+      destruct (AMFacts.in_find_iff (elt:=Var.Map.t T) CE A) as [ _ Hinfind ].
+      specialize (Hinfind H).
+      specialize (HdomIn Hinfind).
+      auto.
+    Qed.
+      
     Lemma in_domain :  forall {T} A k (CE : t T),
         Var.Map.S.In k (Var.Map.domain (CE !! A)) -> Actor.FSet.In A (Actor.Map.domain CE).
     Proof.
       intros.
-      
-    Admitted.
+      unfold ChorEnv.find in H.
+      assert (~ Actor.Map.find A CE = None).
+      {
+        intros Hcontra.
+        simpl in H.
+        destruct (Var.Map.Proofs.domain_In T k
+                      (match Actor.Map.find (elt:=Var.Map.t T) A CE with
+                       | Some D => D
+                       | None => Var.Map.empty T
+                       end)) as [ Hdomin _ ].
+        specialize (Hdomin H).
+        destruct (Actor.Map.find (elt:=Var.Map.t T) A CE).
+        discriminate.
+        destruct (VMFacts.empty_in_iff T k) as [ Hcontra2 _ ].
+        apply Hcontra2; auto.
+      }
+      apply in_domain'; auto.
+    Qed
 
     Lemma empty_inter : forall s1 s2,
         Var.FSet.is_empty (Var.FSet.inter s1 s2) = true ->
