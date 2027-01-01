@@ -75,12 +75,11 @@ Module Pattern.
     | _, _ => None
     end.
 
-  (*
-    Definition extends G0 D0 G D : option (Var.Map.t Expr.Typ.t * Var.Map.t Expr.Typ.t) :=
-    if Var.Map.disjoint D D0 && Var.Map.disjoint D G0 then
-    Some (Var.Map.concat G0 (Var.Map.setminus (Var.Map.domain D0) G), Var.Map.concat D D0)
+    Definition extends G0 D0 G D : option (ChorEnv.t Expr.Typ.t * ChorEnv.t Expr.Typ.t) :=
+    if ChorEnv.disjoint D D0 && ChorEnv.disjoint D G0 then
+    Some (ChorEnv.concat G0 (ChorEnv.dominus G D0), ChorEnv.concat D D0)
     else None.
-   *)
+   
 End Pattern.
 
 (*
@@ -100,17 +99,20 @@ Fixpoint typecheck (G D : ChorEnv.t Expr.Typ.t) (T : ChorEnv.t nat ) (C : Choreo
 
     match typecheck G D T C1 with
     | Some {| Df := D'; Tf := T'; tf := tp |} =>
-      match Pattern.typecheck G D' p tp with
-      | Some (G'', D'') =>
-        match typecheck G'' D'' T' C2 with
-        | Some result =>
-          (* check that none of the linear variables in p have remained unused *)
-          if Pattern.disjoint (Df result) p
-          then Some result
-          else None
-        | None => None
-        end
-
+      match Pattern.typecheck p tp with
+      | Some (G0, D0) =>
+          match Pattern.extends G0 D0 G D' with
+          | Some (G'', D'') =>
+              match typecheck G'' D'' T' C2 with
+              | Some result =>
+                  (* check that none of the linear variables in p have remained unused *)
+                  if ChorEnv.disjoint (Df result) D0
+                  then Some result
+                  else None
+              | None => None
+              end
+          | None => None
+          end
       | _ => None
       end
     | _ => None

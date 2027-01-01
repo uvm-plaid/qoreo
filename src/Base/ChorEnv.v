@@ -787,7 +787,7 @@ Module VProps := FSetProperties.Properties Var.FSet.
       }
   Qed.
 
-    (* FLAG: rewrite not working despite all necessary proper instances? *)
+  (* FLAG: rewrite not working despite all necessary proper instances? *)
   Global Instance dominusProper : forall T, Proper (Equal ==> Equal ==> Equal) (@dominus T).
   Proof.
     intros T CE1 CE1' ? CE2 CE2' ?.
