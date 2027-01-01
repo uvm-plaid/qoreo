@@ -1,4 +1,5 @@
 From Qoreo Require Export Choreography.Typecheck.
+From Qoreo Require Import Expr.TCSound. 
 
 (* FLAG: are these imported some other way? *)
 Module VFacts := FSetFacts.Facts Var.FSet.
@@ -9,13 +10,14 @@ Module VProps := FSetProperties.Properties Var.FSet.
 
 
 Lemma soundness_pattern_tc : forall p G D t,
-    Pattern.typecheck p t = Some (G, D) -> Pattern.WellTyped G D p t.
+    Choreography.Typecheck.Pattern.typecheck p t = Some (G, D) ->
+    Choreography.Pattern.WellTyped G D p t.
 Proof.
   intros p.
   induction p as [ A p' | ? | ? ].
 
   + intros.
-    simpl Pattern.typecheck in H.
+    simpl Typecheck.Pattern.typecheck in H.
     destruct t as [ A' | ? | ? ] eqn:Ht0; try discriminate.
     destruct (Actor.eq_dec A A'); subst; try discriminate.
     destruct (Expr.Typecheck.Pattern.typecheck p' t0) eqn:HpTC; try discriminate.
@@ -27,28 +29,73 @@ Proof.
       unfold ChorEnv.EmptyExcept.
       intros.
  
-      assert (Var.Map.Equal (ChorEnv.find A0 (Actor.Map.add A G1 ChorEnv.empty)) (Var.Map.empty _)).
+      assert (Var.Map.Equal (ChorEnv.find A0 (Actor.Map.add A G1 ChorEnv.empty)) (Var.Map.empty _)) as HVMeq.
       {
-        assert (~ Actor.eq A A0).
+        assert (~ Actor.eq A A0) as HAneq.
         {
           intros Hcontra.
           rewrite <- AFacts.singleton_iff in Hcontra.
           contradiction.
         }
-        assert (ChorEnv.Equal (Actor.Map.add A G1 ChorEnv.empty) (Actor.Map.singleton A G1)).
+        assert (ChorEnv.Equal (Actor.Map.add A G1 ChorEnv.empty) (Actor.Map.singleton A G1)) as HCEeq.
         {
           unfold Actor.Map.singleton.
           reflexivity.
         }
-        rewrite H2.
+        rewrite HCEeq.
         pose proof (ChorEnv.find_singleton' G1 A0 A) as Hfs.
         destruct (Actor.eq_dec A0 A) in Hfs.
-        rewrite e0 in H1.
+        rewrite e0 in HAneq.
         assert (Actor.eq A A).
         reflexivity.
         contradiction.
         auto.
       }
-      rewrite H1.
+      rewrite HVMeq.
       apply Var.Map.empty_1.
     }
+    {
+      unfold ChorEnv.EmptyExcept.
+      intros.
+ 
+      assert (Var.Map.Equal (ChorEnv.find A0 (Actor.Map.add A D1 ChorEnv.empty)) (Var.Map.empty _)) as HVMeq.
+      {
+        assert (~ Actor.eq A A0) as HAneq.
+        {
+          intros Hcontra.
+          rewrite <- AFacts.singleton_iff in Hcontra.
+          contradiction.
+        }
+        assert (ChorEnv.Equal (Actor.Map.add A D1 ChorEnv.empty) (Actor.Map.singleton A D1)) as HCEeq.
+        {
+          unfold Actor.Map.singleton.
+          reflexivity.
+        }
+        rewrite HCEeq.
+        pose proof (ChorEnv.find_singleton' D1 A0 A) as Hfs.
+        destruct (Actor.eq_dec A0 A) in Hfs.
+        rewrite e0 in HAneq.
+        assert (Actor.eq A A).
+        reflexivity.
+        contradiction.
+        auto.
+      }
+      rewrite HVMeq.
+      apply Var.Map.empty_1.
+    }
+    {
+      assert (Actor.eq A A).
+      reflexivity.
+      pose proof (ChorEnv.find_add' A A G1 ChorEnv.empty) as HfaG.
+      destruct (Actor.eq_dec A A) in HfaG.
+      rewrite HfaG.
+      pose proof (ChorEnv.find_add' A A D1 ChorEnv.empty) as HfaD.
+      destruct (Actor.eq_dec A A) in HfaD.
+      rewrite HfaD.
+      apply TCSound.soundness_pattern_tc; auto.
+      contradiction.
+      contradiction.
+    }
+  
+  + intros.
+    
