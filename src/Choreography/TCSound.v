@@ -274,6 +274,19 @@ Proof.
     eapply WTUnit; apply dominus_self.
 
   (* Case Pair *)
-  + 
-    
+  + intros G D D' T T' t HTCPair.
+    simpl typecheck in HTCPair.
+    destruct typecheck eqn:HTCC1; try discriminate.
+    destruct l eqn:HC1l; try discriminate.
+    destruct typecheck eqn:HTCC2 in HTCPair; try discriminate.
+    destruct l0 eqn:HC1l0; try discriminate.
+    inversion HTCPair; subst; simpl.
+    destruct (IHC1 G D Df T Tf tf HTCC1) as [ IHC1D [IHC1T IHC1WT] ]. 
+    destruct (IHC2 G Df D' Tf T' tf0 HTCC2) as [ IHC2D [IHC2T IHC2WT] ].
+    pose proof (subenv_trans D' Df D IHC2D IHC1D).
+    pose proof (subenv_trans T' Tf T IHC2T IHC1T).
+
+    split; auto.
+    split; auto.
+    eapply WTPair; eauto; apply subenv_dominus; auto.
     
