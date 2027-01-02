@@ -12,6 +12,10 @@ Module VProps := FSetProperties.Properties Var.FSet.
 Definition subenv {T} (CE1 CE2 : ChorEnv.t T) :=
   forall A, Expr.TCSound.submap (ChorEnv.find A CE1) (ChorEnv.find A CE2).
 
+Lemma subenv_refl : forall {T} (CE : ChorEnv.t T), subenv CE CE.
+Proof.
+Admitted.
+
 Lemma subenv_trans : forall {T} (CE1 CE2 CE3 : ChorEnv.t T),
     subenv CE1 CE2 -> subenv CE2 CE3 -> subenv CE1 CE3.
 Proof.
@@ -34,6 +38,11 @@ Lemma dominus_mapdominus : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
     ChorEnv.Equal
       (ChorEnv.dominus CE (Actor.Map.add A m CE)) 
       (Actor.Map.add A (TCSound.dominus (ChorEnv.find A CE) m) CE).
+Proof.
+Admitted.
+
+Lemma dominus_self : forall {T} (CE : ChorEnv.t T),
+    ChorEnv.Empty (ChorEnv.dominus CE CE).
 Proof.
 Admitted.
 
@@ -254,4 +263,17 @@ Proof.
      apply dominus_empex_singleton; auto.
 
   (* Case Unit *)
+  + intros G D D' T T' t HTCUnit.
+    simpl typecheck in HTCUnit.
+    inversion HTCUnit; subst; simpl.
+
+    split.
+    apply subenv_refl.
+    split.
+    apply subenv_refl.
+    eapply WTUnit; apply dominus_self.
+
+  (* Case Pair *)
   + 
+    
+    
