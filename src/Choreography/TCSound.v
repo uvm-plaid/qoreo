@@ -9,12 +9,17 @@ Module VMFacts := FMapFacts.Facts Var.Map.
 Module AMFacts := FMapFacts.Facts Actor.Map.
 Module VProps := FSetProperties.Properties Var.FSet.
 
+Definition subenv {T} (CE1 CE2 : ChorEnv.t T) :=
+  forall A, Expr.TCSound.submap (ChorEnv.find A CE1) (ChorEnv.find A CE2).
+
 Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
     ChorEnv.Disjoint CE1 CE2 ->
     ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
 Proof.
+  intros.
+  unfold ChorEnv.concat.
 Admitted.
-                    
+
 Lemma soundness_pattern_tc : forall p G D t,
     Pattern.typecheck p t = Some (G, D) ->
     Pattern.WellTyped G D p t.
@@ -135,5 +140,14 @@ Proof.
     apply concat_partition; auto.
 Qed.
     
-    
-    
+Lemma soundness_pattern_extends : forall D' G D p t G0 D0 G1 D1,
+    Pattern.typecheck p t = Some (G0, D0) -> 
+    Pattern.extends G0 D0 G D = Some (G1,D1) ->
+    subenv D' D1 ->
+    ChorEnv.Disjoint D' D0 ->
+    subenv D' D /\
+      Pattern.Extends G (ChorEnv.dominus D D') p t G1 (ChorEnv.dominus D1 D').
+Proof.
+Admitted.
+
+
