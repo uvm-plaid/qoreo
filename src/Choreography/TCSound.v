@@ -36,7 +36,12 @@ Lemma dominus_mapdominus : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
       (Actor.Map.add A (TCSound.dominus (ChorEnv.find A CE) m) CE).
 Proof.
 Admitted.
-       
+
+Lemma dominus_empex_singleton : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
+    ChorEnv.EmptyExcept (Actor.FSet.singleton A) (ChorEnv.dominus CE (Actor.Map.add A m CE)).
+Proof.
+Admitted.
+
 Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
     ChorEnv.Disjoint CE1 CE2 ->
     ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
@@ -245,3 +250,8 @@ Proof.
        destruct n.
        reflexivity.
      }
+     apply dominus_empex_singleton; auto.
+     apply dominus_empex_singleton; auto.
+
+  (* Case Unit *)
+  + 
