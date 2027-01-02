@@ -312,5 +312,22 @@ Proof.
     split.
     apply subenv_add; auto.
     eapply WTSend; eauto.
-    
+    {
+      rewrite (dominus_mapdominus A D Df).
+      rewrite (ChorEnv.find_add' A A (TCSound.dominus (ChorEnv.find A D) Df) D).
+      destruct (Actor.eq_dec A A).
+      rewrite (dominus_mapdominus A T Tf).
+      rewrite (ChorEnv.find_add' A A (TCSound.dominus (ChorEnv.find A T) Tf) T).
+      destruct (Actor.eq_dec A A).
+      auto.
+      contradiction.
+      exfalso.
+      destruct n.
+      reflexivity.
+    }
+    apply dominus_empex_singleton; auto.
+    apply dominus_empex_singleton; auto.
+
+  (* Case EPR *)
+  + 
     
