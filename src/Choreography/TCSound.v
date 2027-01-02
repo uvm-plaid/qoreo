@@ -24,6 +24,12 @@ Lemma subenv_dominus : forall  {T} (CE1 CE2 CE3 : ChorEnv.t T),
 Proof.
 Admitted.
 
+Lemma subenv_add : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
+    Expr.TCSound.submap m (ChorEnv.find A CE) ->
+    subenv (Actor.Map.add A m CE) CE.
+Proof.
+Admitted.
+
 Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
     ChorEnv.Disjoint CE1 CE2 ->
     ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
@@ -214,3 +220,8 @@ Proof.
                    Tf
                    tf
                    HTCe) as [ HsmD [ HsmT HWTe ] ].
+     pose proof (subenv_add A D Df HsmD).
+     pose proof (subenv_add A T Tf HsmT).
+
+     split; auto; split; auto.
+     eapply WTLoc; eauto.
