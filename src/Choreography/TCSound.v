@@ -12,6 +12,18 @@ Module VProps := FSetProperties.Properties Var.FSet.
 Definition subenv {T} (CE1 CE2 : ChorEnv.t T) :=
   forall A, Expr.TCSound.submap (ChorEnv.find A CE1) (ChorEnv.find A CE2).
 
+Lemma subenv_trans : forall {T} (CE1 CE2 CE3 : ChorEnv.t T),
+    subenv CE1 CE2 -> subenv CE2 CE3 -> subenv CE1 CE3.
+Proof.
+Admitted.
+
+Lemma subenv_dominus : forall  {T} (CE1 CE2 CE3 : ChorEnv.t T),
+    subenv CE1 CE2 -> subenv CE2 CE3 ->
+    ChorEnv.Partition (ChorEnv.dominus CE3 CE1)
+      (ChorEnv.dominus CE3 CE2) (ChorEnv.dominus CE2 CE1).
+Proof.
+Admitted.
+
 Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
     ChorEnv.Disjoint CE1 CE2 ->
     ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
@@ -157,7 +169,7 @@ Lemma soundness : forall C G D D' T T' t,
       WellTyped G (ChorEnv.dominus D D') (ChorEnv.dominus T T') C t.
 Proof.
   intros C.
-  induction C as [ p | ? | ? | ? | ? | ? | ? ].
+  induction C as [ p | A e | ? | ? | ? | ? | ? ].
 
   (* Case LetIn *)
   +  intros G D D' T T' t HTCLetIn.
@@ -179,7 +191,13 @@ Proof.
      destruct (soundness_pattern_extends
                    D' G Df p tf G0 D0 G'' D'' HpTC Hpex IHC2D 
                      (ChorEnv.disjoint_1 D' D0 Hdj)) as [ Hdj' HpEx ].
+     pose proof (subenv_trans D' Df D Hdj' IHC1D).
+     pose proof (subenv_trans T' Tf T IHC2T IHC1T).
      
-     split.
-     {
-       
+     split; auto; split; auto.
+     eapply WTLetIn; eauto.
+     apply subenv_dominus; auto.
+     apply subenv_dominus; auto.
+
+  (* Case Local *)
+  + 
