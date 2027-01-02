@@ -306,5 +306,11 @@ Proof.
                 Tf
                 (BANG t0)
                 HTCe) as [ HsmD [ HsmT HWTe ] ].
+
+    split.
+    apply subenv_add; auto.
+    split.
+    apply subenv_add; auto.
+    eapply WTSend; eauto.
     
     
