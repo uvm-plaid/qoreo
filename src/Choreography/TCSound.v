@@ -173,9 +173,13 @@ Proof.
      inversion l0; subst; simpl.
      rewrite HTCLetIn in HTCC2.
      destruct (IHC1 G D Df T Tf tf HTCC1) as [ IHC1D [IHC1T IHC1WT] ]. 
-     destruct (IHC2 G'' D'' D' Tf T' t HTCC2) as [ IHC2D [IHC2T IHC2WT] ]. 
-
+     destruct (IHC2 G'' D'' D' Tf T' t HTCC2) as [ IHC2D [IHC2T IHC2WT] ].
+     injection HTCLetIn as Hl0; intros.
+     rewrite Hl0 in Hdj; simpl in Hdj.
+     destruct (soundness_pattern_extends
+                   D' G Df p tf G0 D0 G'' D'' HpTC Hpex IHC2D 
+                     (ChorEnv.disjoint_1 D' D0 Hdj)) as [ Hdj' HpEx ].
+     
      split.
-
      {
        
