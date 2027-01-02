@@ -200,4 +200,17 @@ Proof.
      apply subenv_dominus; auto.
 
   (* Case Local *)
-  + 
+  +  intros G D D' T T' t HTCLoc.
+     simpl typecheck in HTCLoc.
+     destruct Expr.Typecheck.typecheck eqn:HTCe; try discriminate.
+     inversion HTCLoc; subst; simpl.
+     destruct l eqn:Hl in HTCe; subst; simpl.
+     destruct (Expr.TCSound.soundness
+                   e
+                   (ChorEnv.find A G)
+                   (ChorEnv.find A D)
+                   Df
+                   (ChorEnv.find A T)
+                   Tf
+                   tf
+                   HTCe) as [ HsmD [ HsmT HWTe ] ].
