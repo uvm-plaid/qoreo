@@ -171,3 +171,11 @@ Proof.
      destruct typecheck eqn:HTCC2 in HTCLetIn; try discriminate.
      destruct ChorEnv.disjoint eqn:Hdj; try discriminate.
      inversion l0; subst; simpl.
+     rewrite HTCLetIn in HTCC2.
+     destruct (IHC1 G D Df T Tf tf HTCC1) as [ IHC1D [IHC1T IHC1WT] ]. 
+     destruct (IHC2 G'' D'' D' Tf T' t HTCC2) as [ IHC2D [IHC2T IHC2WT] ]. 
+
+     split.
+
+     {
+       
