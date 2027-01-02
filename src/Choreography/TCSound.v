@@ -196,7 +196,7 @@ Lemma soundness : forall C G D D' T T' t,
       WellTyped G (ChorEnv.dominus D D') (ChorEnv.dominus T T') C t.
 Proof.
   intros C.
-  induction C as [ p | A e | ? | ? | A e B | A B | ? ].
+  induction C as [ p | A e | ? | ? | A e B | A B | A e ].
 
   (* Case LetIn *)
   +  intros G D D' T T' t HTCLetIn.
@@ -339,4 +339,8 @@ Proof.
     apply subenv_refl.
     eapply WTEPR; eauto; apply dominus_self.
 
+    
+  (* Case If *)
+  + intros G D D' T T' t HTCIf.
+    simpl typecheck in HTCIf.
     
