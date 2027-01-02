@@ -30,6 +30,13 @@ Lemma subenv_add : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
 Proof.
 Admitted.
 
+Lemma dominus_mapdominus : forall {T} A (CE : ChorEnv.t T) (m : Var.Map.t T),
+    ChorEnv.Equal
+      (ChorEnv.dominus CE (Actor.Map.add A m CE)) 
+      (Actor.Map.add A (TCSound.dominus (ChorEnv.find A CE) m) CE).
+Proof.
+Admitted.
+       
 Lemma concat_partition : forall {T} (CE1 CE2 : ChorEnv.t T),
     ChorEnv.Disjoint CE1 CE2 ->
     ChorEnv.Partition (ChorEnv.concat CE1 CE2) CE1 CE2.
@@ -225,3 +232,16 @@ Proof.
 
      split; auto; split; auto.
      eapply WTLoc; eauto.
+     {
+       rewrite (dominus_mapdominus A D Df).
+       rewrite (ChorEnv.find_add' A A (TCSound.dominus (ChorEnv.find A D) Df) D).
+       destruct (Actor.eq_dec A A).
+       rewrite (dominus_mapdominus A T Tf).
+       rewrite (ChorEnv.find_add' A A (TCSound.dominus (ChorEnv.find A T) Tf) T).
+       destruct (Actor.eq_dec A A).
+       auto.
+       contradiction.
+       exfalso.
+       destruct n.
+       reflexivity.
+     }
