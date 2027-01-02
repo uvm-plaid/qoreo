@@ -162,4 +162,12 @@ Proof.
   (* Case LetIn *)
   +  intros G D D' T T' t HTCLetIn.
      simpl typecheck in HTCLetIn.
-     
+     destruct typecheck eqn:HTCC1; try discriminate.
+     destruct l eqn:HC1l; try discriminate.
+     destruct Pattern.typecheck eqn:HpTC; try discriminate.
+     destruct p0 as [ G0 D0 ].
+     destruct Pattern.extends eqn:Hpex; try discriminate.
+     destruct p0 as [ G'' D'' ].
+     destruct typecheck eqn:HTCC2 in HTCLetIn; try discriminate.
+     destruct ChorEnv.disjoint eqn:Hdj; try discriminate.
+     inversion l0; subst; simpl.
