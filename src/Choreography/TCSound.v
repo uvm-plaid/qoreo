@@ -150,4 +150,16 @@ Lemma soundness_pattern_extends : forall D' G D p t G0 D0 G1 D1,
 Proof.
 Admitted.
 
+Lemma soundness : forall C G D D' T T' t,
+    typecheck G D T C = Some {| Df := D'; Tf := T'; tf := t |} ->
+    subenv D' D /\
+      subenv T' T /\
+      WellTyped G (ChorEnv.dominus D D') (ChorEnv.dominus T T') C t.
+Proof.
+  intros C.
+  induction C as [ p | ? | ? | ? | ? | ? | ? ].
 
+  (* Case LetIn *)
+  +  intros G D D' T T' t HTCLetIn.
+     simpl typecheck in HTCLetIn.
+     
