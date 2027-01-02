@@ -196,7 +196,7 @@ Lemma soundness : forall C G D D' T T' t,
       WellTyped G (ChorEnv.dominus D D') (ChorEnv.dominus T T') C t.
 Proof.
   intros C.
-  induction C as [ p | A e | ? | ? | ? | ? | ? ].
+  induction C as [ p | A e | ? | ? | A e B | ? | ? ].
 
   (* Case LetIn *)
   +  intros G D D' T T' t HTCLetIn.
@@ -289,4 +289,22 @@ Proof.
     split; auto.
     split; auto.
     eapply WTPair; eauto; apply subenv_dominus; auto.
+    
+  (* Case Send *)
+  + intros G D D' T T' t HTCSend.
+    simpl typecheck in HTCSend.
+    destruct Expr.Typecheck.typecheck eqn:HTCe; try discriminate.
+    destruct l eqn:Hl in HTCSend; subst; simpl.
+    destruct tf eqn:Htf in HTCSend; subst; simpl; try discriminate.
+    inversion HTCSend; subst; simpl.
+    destruct (Expr.TCSound.soundness
+                e
+                (ChorEnv.find A G)
+                (ChorEnv.find A D)
+                Df
+                (ChorEnv.find A T)
+                Tf
+                (BANG t0)
+                HTCe) as [ HsmD [ HsmT HWTe ] ].
+    
     
